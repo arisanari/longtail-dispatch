@@ -15,9 +15,9 @@ const figtree = Figtree({
 });
 
 export const metadata: Metadata = {
-  title: "LongTail Dispatch | Solana Long-Tail Newsroom",
+  title: "LongTail Dispatch | Mina's 24/7 Solana Long-Tail Livestream",
   description:
-    "Editorial Solana long-tail token digest powered by CoinGecko Onchain API and live Solana RPC concentration checks.",
+    "YouTube Live–style VTuber chaos desk for Solana long-tail tokens — live CoinGecko Onchain metrics, Solana RPC holder checks, and Mina on stream.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

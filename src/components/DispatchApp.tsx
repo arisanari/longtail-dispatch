@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import type { FeedResponse, LongTailToken } from "@/lib/types";
-import { BroadcastStage } from "./BroadcastStage";
+import { LiveChat } from "./LiveChat";
+import { StreamPlayer } from "./StreamPlayer";
 import { TokenCard } from "./TokenCard";
 import { TokenDrawer } from "./TokenDrawer";
 
@@ -19,7 +20,11 @@ export function DispatchApp() {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [selected, setSelected] = useState<LongTailToken | null>(null);
-  const [broadcastToken, setBroadcastToken] = useState<LongTailToken | null>(null);
+  const [streamIndex, setStreamIndex] = useState(0);
+  const [pinned, setPinned] = useState<LongTailToken | null>(null);
+  const [voiceEnabled, setVoiceEnabled] = useState(false);
+  const [autoStream, setAutoStream] = useState(true);
+  const [concentration, setConcentration] = useState<number | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -33,7 +38,9 @@ export function DispatchApp() {
           fetch("/api/pools/new"),
         ]);
         if (!trendingRes.ok || !freshRes.ok) {
-          const fail = !trendingRes.ok ? await trendingRes.json() : await freshRes.json();
+          const fail = !trendingRes.ok
+            ? await trendingRes.json()
+            : await freshRes.json();
           throw new Error(fail.error || "Failed to load CoinGecko feeds");
         }
         const trendingJson = (await trendingRes.json()) as FeedResponse;
@@ -84,25 +91,62 @@ export function DispatchApp() {
     return list;
   }, [activeFeed, safety, query, sort, tab]);
 
-  const deskTokens = useMemo(() => {
+  const streamQueue = useMemo(() => {
     const pool = [...(trending?.tokens || [])];
     pool.sort((a, b) => b.momentumScore - a.momentumScore);
     return pool.slice(0, 12);
   }, [trending]);
 
-  function broadcastThis(token: LongTailToken) {
-    setBroadcastToken(token);
+  const allTokens = useMemo(() => {
+    const map = new Map<string, LongTailToken>();
+    for (const t of [...(trending?.tokens || []), ...(fresh?.tokens || [])]) {
+      map.set(t.mint, t);
+    }
+    return [...map.values()];
+  }, [trending, fresh]);
+
+  const featured = useMemo(() => {
+    if (pinned) return pinned;
+    if (!streamQueue.length) return null;
+    return streamQueue[streamIndex % streamQueue.length] || null;
+  }, [pinned, streamQueue, streamIndex]);
+
+  const pulseCount = useMemo(() => {
+    return allTokens.reduce((sum, t) => sum + t.buys24h + t.sells24h, 0);
+  }, [allTokens]);
+
+  useEffect(() => {
+    if (!autoStream || pinned || streamQueue.length < 2) return;
+    const id = window.setInterval(() => {
+      setStreamIndex((i) => (i + 1) % streamQueue.length);
+    }, 16_000);
+    return () => window.clearInterval(id);
+  }, [autoStream, pinned, streamQueue.length]);
+
+  const featureToken = useCallback((token: LongTailToken) => {
+    setPinned(token);
+    setConcentration(null);
     window.scrollTo({ top: 0, behavior: "smooth" });
+  }, []);
+
+  const onConcentration = useCallback((pct: number | null) => {
+    setConcentration(pct);
+  }, []);
+
+  function nextToken() {
+    if (!streamQueue.length) return;
+    setPinned(null);
+    setStreamIndex((i) => (i + 1) % streamQueue.length);
   }
 
   return (
-    <div className="dispatch-shell">
-      <header className="site-header">
+    <div className="dispatch-shell stream-shell">
+      <header className="site-header stream-header">
         <div className="brand-lockup">
           <span className="brand-mark" aria-hidden />
           <div>
             <p className="brand-name">LongTail Dispatch</p>
-            <p className="brand-tag">Mina · Solana long-tail desk</p>
+            <p className="brand-tag">Mina · 24/7 Solana long-tail livestream</p>
           </div>
         </div>
         <div className="header-meta">
@@ -120,15 +164,37 @@ export function DispatchApp() {
         </div>
       </header>
 
-      <BroadcastStage
-        tokens={deskTokens}
-        loading={loading}
-        featuredOverride={broadcastToken}
-        onOpenDeepDive={setSelected}
-        onClearOverride={() => setBroadcastToken(null)}
-      />
+      <section className="studio-layout" aria-label="Mina livestream studio">
+        <StreamPlayer
+          token={featured}
+          tokens={streamQueue}
+          pulseCount={pulseCount}
+          voiceEnabled={voiceEnabled}
+          autoStream={autoStream}
+          onToggleVoice={() => setVoiceEnabled((v) => !v)}
+          onToggleAuto={() => setAutoStream((v) => !v)}
+          onNext={nextToken}
+          onOpenDeepDive={() => featured && setSelected(featured)}
+          onConcentration={onConcentration}
+        />
+        <LiveChat
+          key={streamQueue.slice(0, 5).map((t) => t.mint).join("-") || "chat-empty"}
+          tokens={allTokens.length ? allTokens : streamQueue}
+          featuredMint={featured?.mint}
+          concentration={concentration}
+          onFeatureToken={featureToken}
+        />
+      </section>
 
       <section className="feed-section" id="feed">
+        <div className="queue-head">
+          <div>
+            <p className="kicker">Up Next on the Wire</p>
+            <h2>Stream queue</h2>
+          </div>
+          {loading ? <span className="feed-meta">Loading CoinGecko desks…</span> : null}
+        </div>
+
         <div className="feed-toolbar">
           <div className="tabs" role="tablist" aria-label="Feed type">
             <button
@@ -154,7 +220,10 @@ export function DispatchApp() {
           <div className="controls">
             <label>
               <span>Sort</span>
-              <select value={sort} onChange={(e) => setSort(e.target.value as SortKey)}>
+              <select
+                value={sort}
+                onChange={(e) => setSort(e.target.value as SortKey)}
+              >
                 <option value="momentum">Momentum</option>
                 <option value="volume">Volume</option>
                 <option value="liquidity">Liquidity</option>
@@ -191,7 +260,9 @@ export function DispatchApp() {
             {activeFeed?.cached ? " · cached 60s" : " · freshly fetched"}
           </span>
           {activeFeed?.fetchedAt ? (
-            <span>Updated {new Date(activeFeed.fetchedAt).toLocaleTimeString()}</span>
+            <span>
+              Updated {new Date(activeFeed.fetchedAt).toLocaleTimeString()}
+            </span>
           ) : null}
         </div>
 
@@ -209,8 +280,8 @@ export function DispatchApp() {
                 token={token}
                 index={index}
                 onOpen={setSelected}
-                onBroadcast={broadcastThis}
-                isBroadcasting={broadcastToken?.mint === token.mint}
+                onQueue={featureToken}
+                isOnStream={featured?.mint === token.mint}
               />
             ))}
           </div>
@@ -218,8 +289,8 @@ export function DispatchApp() {
 
         {!loading && !filtered.length && !error ? (
           <div className="feed-empty">
-            No long-tail pools match these filters. Try clearing search or turning
-            off the safety filter.
+            No long-tail pools match these filters. Try clearing search or
+            turning off the safety filter.
           </div>
         ) : null}
       </section>
@@ -228,16 +299,24 @@ export function DispatchApp() {
         <div>
           <strong>LongTail Dispatch</strong>
           <p>
-            Analytics, Data & Media track entry for Long Tail: a CoinGecko API
-            Hackathon on Solana. Live data only — never fabricated token metrics.
-            Hosted on-desk by Mina, LongTail News Anchor.
+            YouTube Live–style VTuber chaos desk for the CoinGecko API Hackathon
+            on Solana. Every price, %, volume, liquidity, and holder figure is
+            live — never fabricated.
           </p>
         </div>
         <div className="footer-links">
-          <a href="https://www.coingecko.com/en/api" target="_blank" rel="noreferrer">
+          <a
+            href="https://www.coingecko.com/en/api"
+            target="_blank"
+            rel="noreferrer"
+          >
             Powered by CoinGecko API
           </a>
-          <a href="https://www.geckoterminal.com/solana" target="_blank" rel="noreferrer">
+          <a
+            href="https://www.geckoterminal.com/solana"
+            target="_blank"
+            rel="noreferrer"
+          >
             GeckoTerminal Solana
           </a>
           <a href="https://solscan.io" target="_blank" rel="noreferrer">

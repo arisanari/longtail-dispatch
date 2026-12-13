@@ -1,3 +1,9 @@
+/** Normalize ticker display so "$GOAT" never becomes "$$GOAT". */
+export function formatSymbol(symbol: string): string {
+  const cleaned = symbol.replace(/^\$+/, "").trim();
+  return cleaned ? `$${cleaned}` : "$???";
+}
+
 export function num(value: unknown, fallback = 0): number {
   if (typeof value === "number" && Number.isFinite(value)) return value;
   if (typeof value === "string" && value.trim() !== "") {

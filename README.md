@@ -1,16 +1,17 @@
 # LongTail Dispatch
 
-Editorial Solana long-tail newsroom for the **Long Tail: a CoinGecko API Hackathon on Solana** (Analytics, Data & Media track).
+**Mina’s 24/7 Solana Long-Tail Chaos Desk** — a YouTube Live / Twitch-style VTuber livestream for the **Long Tail: a CoinGecko API Hackathon on Solana** (Analytics, Data & Media track).
 
-LongTail Dispatch turns live CoinGecko Onchain pool data into a **VTuber live news broadcast**: Mina, the LongTail News Anchor, reads breaking Solana long-tail bulletins with expression switching, teleprompter scripts, optional browser speech synthesis, and news cards with transparent momentum/risk badges plus Solana RPC holder concentration checks.
+Watch Mina react to emerging Solana tokens with punchy streamer commentary, Super Chat–style market alerts, live CoinGecko pool metrics, and Solana RPC top-10 holder concentration checks. Every number on screen is live — never fabricated.
 
 ## Why it is useful
 
-- Surfaces **long-tail** Solana tokens (bluechips/stables filtered out) instead of recycling majors.
-- Hosts a broadcast desk with Mina (reporting / excited / alert portraits) reading live CoinGecko metrics as natural English bulletins — with Read Aloud, auto-cycle, and a scrolling ticker.
-- Converts raw pool JSON into editorial cards: price, 1h/24h change, volume, liquidity, buy/sell flow, pool age, DEX, rule-based signal badges, and a **Broadcast this** action that puts any card on Mina’s desk.
-- Adds a meaningful Solana check in the deep-dive drawer: **total supply** + **top-10 holder concentration %** from mainnet RPC.
-- Works immediately with zero keys via GeckoTerminal public onchain endpoints, and upgrades cleanly when `COINGECKO_API_KEY` is set.
+- Feels like a real livestream (16:9 player + live chat), not a dry SaaS dashboard.
+- Surfaces **long-tail** Solana tokens (bluechips/stables filtered out).
+- Mina’s HUD shows live price, 1h/24h %, mini OHLCV sparkline, and **Top-10 Holder Concentration %** from Solana RPC as she covers each token.
+- Chat Super Chats and messages are generated from **real** CoinGecko pool stats; clicking one puts that token on stream.
+- Viewers can ask Mina in chat (symbol / name / mint) or tap prompt chips; she answers with live data.
+- Deep Dive drawer: full OHLCV chart, Solana concentration, Solscan / GeckoTerminal / Jupiter links.
 
 ## Local setup
 
@@ -28,7 +29,7 @@ Open [http://localhost:3000](http://localhost:3000).
 | --- | --- |
 | `COINGECKO_API_KEY` | Optional. Enables Pro or Demo CoinGecko Onchain API. |
 | `COINGECKO_API_TIER` | `pro` (default) or `demo`. |
-| `SOLANA_RPC_URL` | Optional. Defaults to `https://api.mainnet-beta.solana.com`. |
+| `SOLANA_RPC_URL` | Optional. Defaults to `https://api.mainnet-beta.solana.com` (with fallbacks for `getTokenLargestAccounts`). |
 
 ## How CoinGecko API is used
 
@@ -36,7 +37,7 @@ All CoinGecko traffic is server-side (API routes under `src/app/api/pools/...`).
 
 1. **Trending long-tail** — `GET /networks/solana/trending_pools` via `/api/pools/trending`
 2. **Fresh pools** — `GET /networks/solana/new_pools` via `/api/pools/new`
-3. **OHLCV chart** — `GET /networks/solana/pools/{address}/ohlcv/{timeframe}` via `/api/pools/[address]/ohlcv`
+3. **OHLCV / sparkline** — `GET /networks/solana/pools/{address}/ohlcv/{timeframe}` via `/api/pools/[address]/ohlcv`
 
 Endpoint base selection:
 
@@ -44,27 +45,25 @@ Endpoint base selection:
 - Key + `COINGECKO_API_TIER=demo` → `https://api.coingecko.com/api/v3/onchain` with `x-cg-demo-api-key`
 - No key → public GeckoTerminal `https://api.geckoterminal.com/api/v2/...`
 
-Responses are cached in-memory for **60 seconds**. Major bluechip/stable mints and symbols are filtered so the feed stays long-tail focused.
+Responses are cached in-memory for **60 seconds**.
 
 **Powered by CoinGecko API** — [coingecko.com/en/api](https://www.coingecko.com/en/api)
 
 ## How Solana is used
 
-1. Solana **pool/token market data** arrives through CoinGecko’s Solana onchain network endpoints.
-2. When a deep-dive drawer opens, the server calls Solana Mainnet RPC (`SOLANA_RPC_URL` or public mainnet-beta):
+1. Solana pool/token market data arrives through CoinGecko’s Solana onchain network endpoints.
+2. As Mina features a token (auto-stream, Next, Queue on Stream, or chat click), the server calls Solana Mainnet RPC:
    - `getTokenSupply` → total supply
-   - `getTokenLargestAccounts` → top wallets → **Top-10 Holder Concentration %**
-3. Each token links out to Solscan, GeckoTerminal, and Jupiter swap (`SOL-<mint>`).
+   - `getTokenLargestAccounts` → **Top-10 Holder Concentration %** (shown in the stream HUD + Deep Dive)
+3. Each token links out to Solscan, GeckoTerminal, and Jupiter (`SOL-<mint>`).
 
 ## Screenshots
 
-![Mina VTuber broadcast hero](docs/screenshots/01-brief-hero.png)
+![Mina livestream player + live chat](docs/screenshots/01-brief-hero.png)
 
-![Trending long-tail feed with Broadcast this](docs/screenshots/02-trending-feed.png)
+![Stream queue with Queue on Stream](docs/screenshots/02-trending-feed.png)
 
 ![Deep-dive drawer with chart and Solana concentration](docs/screenshots/03-deep-dive-drawer.png)
-
-![Fresh pools tab](docs/screenshots/04-fresh-pools.png)
 
 ## Scripts
 
@@ -77,4 +76,4 @@ Responses are cached in-memory for **60 seconds**. Major bluechip/stable mints a
 
 ## Disclaimer
 
-LongTail Dispatch is a hackathon analytics/media demo. Signals are transparent rules over live market data — not financial advice.
+LongTail Dispatch is a hackathon analytics/media demo. Streamer reactions are entertainment over live market data — not financial advice.

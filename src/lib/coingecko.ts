@@ -117,7 +117,9 @@ function mapPools(payload: GeckoListResponse): LongTailToken[] {
     const dex = included.get(dexId);
 
     const mint = base?.attributes?.address || "";
-    const symbol = (base?.attributes?.symbol || "UNK").toUpperCase();
+    const symbol = (base?.attributes?.symbol || "UNK")
+      .replace(/^\$+/, "")
+      .toUpperCase();
     const name = base?.attributes?.name || pool.attributes.name || symbol;
 
     if (!mint || isBluechipToken(mint, symbol)) continue;

@@ -33,7 +33,7 @@ export function PriceChart({ candles }: { candles: OhlcvCandle[] }) {
   const first = data[0]?.close ?? 0;
   const last = data[data.length - 1]?.close ?? 0;
   const up = last >= first;
-  const stroke = up ? "#0F766E" : "#B45309";
+  const stroke = up ? "#2DD4BF" : "#FBBF24";
   const fill = up ? "url(#upFill)" : "url(#downFill)";
 
   return (
@@ -50,17 +50,17 @@ export function PriceChart({ candles }: { candles: OhlcvCandle[] }) {
               <stop offset="100%" stopColor="#E2A03A" stopOpacity={0.02} />
             </linearGradient>
           </defs>
-          <CartesianGrid stroke="rgba(11,31,36,0.08)" vertical={false} />
+          <CartesianGrid stroke="rgba(232,238,247,0.08)" vertical={false} />
           <XAxis
             dataKey="label"
-            tick={{ fill: "#5B6B70", fontSize: 11 }}
+            tick={{ fill: "#8B9BB0", fontSize: 11 }}
             axisLine={false}
             tickLine={false}
             minTickGap={28}
           />
           <YAxis
             domain={["auto", "auto"]}
-            tick={{ fill: "#5B6B70", fontSize: 11 }}
+            tick={{ fill: "#8B9BB0", fontSize: 11 }}
             axisLine={false}
             tickLine={false}
             width={64}
@@ -68,8 +68,8 @@ export function PriceChart({ candles }: { candles: OhlcvCandle[] }) {
           />
           <Tooltip
             contentStyle={{
-              background: "#0B1F24",
-              border: "none",
+              background: "#070B12",
+              border: "1px solid rgba(232,238,247,0.12)",
               borderRadius: 10,
               color: "#F8FAFC",
               fontSize: 12,

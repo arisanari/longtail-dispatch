@@ -5,7 +5,7 @@ export type AnchorExpression = "reporting" | "excited" | "alert";
 
 export const ANCHOR = {
   name: "Mina",
-  title: "LongTail News Anchor",
+  title: "24/7 Solana Long-Tail Chaos Desk",
   handle: "@mina.longtail",
 } as const;
 
@@ -15,11 +15,15 @@ export const EXPRESSION_SRC: Record<AnchorExpression, string> = {
   alert: "/anchor/alert.jpg",
 };
 
-export function pickExpression(token: LongTailToken): AnchorExpression {
+export function pickExpression(
+  token: LongTailToken,
+  top10HolderPct?: number | null,
+): AnchorExpression {
   const hasThin = token.signals.some((s) => s.id === "thin_liquidity");
   const hasSell = token.signals.some((s) => s.id === "sell_pressure");
   const sharpDrop = token.change1h <= -10 || token.change24h <= -25;
-  if (hasThin || hasSell || sharpDrop) return "alert";
+  const concentrated = typeof top10HolderPct === "number" && top10HolderPct >= 60;
+  if (hasThin || hasSell || sharpDrop || concentrated) return "alert";
 
   const hasMomentum = token.signals.some((s) => s.id === "high_momentum");
   const pumping = token.change1h >= 12 || token.change24h >= 40;
@@ -28,51 +32,53 @@ export function pickExpression(token: LongTailToken): AnchorExpression {
   return "reporting";
 }
 
-export function buildBulletinScript(token: LongTailToken, index: number): string {
-  const expression = pickExpression(token);
+/** Punchy VTuber streamer commentary — every number is live CoinGecko/Solana data. */
+export function buildStreamerReaction(
+  token: LongTailToken,
+  top10HolderPct?: number | null,
+): string {
+  const expression = pickExpression(token, top10HolderPct);
   const totalTx = token.buys24h + token.sells24h;
   const buyShare =
     totalTx > 0 ? Math.round((token.buys24h / totalTx) * 100) : 50;
-  const riskNote = token.signals
-    .filter((s) => s.tone === "warn" || s.tone === "risk")
-    .map((s) => s.label)
-    .join(", ");
-  const bullNote = token.signals
-    .filter((s) => s.tone === "bull" || s.tone === "info")
-    .map((s) => s.label)
-    .slice(0, 2)
-    .join(" and ");
 
-  const opener =
-    expression === "excited"
-      ? `Breaking on the Solana long-tail desk — $${token.symbol} is surging!`
-      : expression === "alert"
-        ? `Heads up from the long-tail desk — $${token.symbol} needs a careful look.`
-        : `Coming up next on LongTail Dispatch — $${token.symbol}.`;
-
-  const body = `${token.name} is printing at ${formatUsd(token.priceUsd)}, with a one-hour move of ${formatPct(token.change1h)} and twenty-four hour change of ${formatPct(token.change24h)}. Volume sits at ${formatUsd(token.volume24h, true)} against ${formatUsd(token.liquidityUsd, true)} in liquidity, and the tape shows ${token.buys24h} buys versus ${token.sells24h} sells — about ${buyShare}% buy flow. This ${token.dex} pool is ${formatAge(token.poolAgeHours)} old.`;
-
-  const closer =
+  if (
+    typeof top10HolderPct === "number" &&
+    top10HolderPct >= 60 &&
     expression === "alert"
-      ? riskNote
-        ? `Risk note: ${riskNote}. Stay sharp out there.`
-        : `Liquidity is thin enough that slips can bite — trade carefully.`
-      : bullNote
-        ? `Desk signals lighting up: ${bullNote}.`
-        : `That's the read from Mina on the Solana long-tail wire.`;
+  ) {
+    return `Wait, I just checked Solana RPC and the top 10 wallets hold ${top10HolderPct.toFixed(1)}% of $${token.symbol} supply… yeah chat, keep your eyes open on this one! Price is ${formatUsd(token.priceUsd)}, 1h ${formatPct(token.change1h)}, liquidity ${formatUsd(token.liquidityUsd, true)}.`;
+  }
 
-  return `Headline ${index + 1}. ${opener} ${body} ${closer}`;
+  if (expression === "excited") {
+    return `WHOA chat, look at $${token.symbol} — up ${formatPct(token.change1h)} in one hour with ${token.buys24h.toLocaleString("en-US")} buys! Volume already hit ${formatUsd(token.volume24h, true)} on ${token.dex}, 24h ${formatPct(token.change24h)}, liquidity ${formatUsd(token.liquidityUsd, true)}. Buy flow sits around ${buyShare}% — this long-tail is LOUD.`;
+  }
+
+  if (expression === "alert") {
+    if (token.liquidityUsd > 0 && token.liquidityUsd < 25_000) {
+      return `Hold on chat, don't FOMO blindly into $${token.symbol} — liquidity is only ${formatUsd(token.liquidityUsd, true)} against ${formatUsd(token.volume24h, true)} volume. One big sell and this chart drops fast! 1h ${formatPct(token.change1h)}, buys ${token.buys24h} / sells ${token.sells24h}.`;
+    }
+    return `Okay chat, slow down on $${token.symbol}. 1h is ${formatPct(token.change1h)}, 24h ${formatPct(token.change24h)}, and the tape is ${token.buys24h} buys vs ${token.sells24h} sells on ${token.dex}. Liquidity ${formatUsd(token.liquidityUsd, true)} — stay sharp.`;
+  }
+
+  return `Alright chat, $${token.symbol} (${token.name}) is on the desk at ${formatUsd(token.priceUsd)}. 1h ${formatPct(token.change1h)}, 24h ${formatPct(token.change24h)}, vol ${formatUsd(token.volume24h, true)}, liq ${formatUsd(token.liquidityUsd, true)}. Pool age ${formatAge(token.poolAgeHours)} on ${token.dex} — ${buyShare}% buy flow. Let's keep watching.`;
 }
 
-export function buildTickerText(tokens: LongTailToken[]): string {
-  if (!tokens.length) return "Waiting on live CoinGecko Solana long-tail movers…";
-  return tokens
-    .slice(0, 12)
-    .map(
-      (t) =>
-        `$${t.symbol} ${formatPct(t.change1h)} · vol ${formatUsd(t.volume24h, true)} · liq ${formatUsd(t.liquidityUsd, true)}`,
-    )
-    .join("   ◆   ");
+export function buildClipSummary(
+  token: LongTailToken,
+  top10HolderPct?: number | null,
+): string {
+  return [
+    `[LIVE] Mina's Solana Long-Tail Clip — $${token.symbol}`,
+    buildStreamerReaction(token, top10HolderPct),
+    `Price ${formatUsd(token.priceUsd)} · 1h ${formatPct(token.change1h)} · 24h ${formatPct(token.change24h)} · Vol ${formatUsd(token.volume24h, true)} · Liq ${formatUsd(token.liquidityUsd, true)}`,
+    top10HolderPct != null
+      ? `Solana RPC Top-10 holders: ${top10HolderPct.toFixed(1)}%`
+      : null,
+    "Powered by CoinGecko API · Not financial advice",
+  ]
+    .filter(Boolean)
+    .join("\n");
 }
 
 export function pickEnglishFemaleVoice(

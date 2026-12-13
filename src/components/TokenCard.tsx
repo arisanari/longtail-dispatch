@@ -8,21 +8,21 @@ export function TokenCard({
   token,
   index,
   onOpen,
-  onBroadcast,
-  isBroadcasting,
+  onQueue,
+  isOnStream,
 }: {
   token: LongTailToken;
   index: number;
   onOpen: (token: LongTailToken) => void;
-  onBroadcast: (token: LongTailToken) => void;
-  isBroadcasting?: boolean;
+  onQueue: (token: LongTailToken) => void;
+  isOnStream?: boolean;
 }) {
   const up1h = token.change1h >= 0;
   const up24h = token.change24h >= 0;
 
   return (
     <article
-      className={`token-card ${isBroadcasting ? "on-desk" : ""}`}
+      className={`token-card ${isOnStream ? "on-desk" : ""}`}
       style={{ animationDelay: `${Math.min(index, 12) * 45}ms` }}
     >
       <div className="token-card-shell">
@@ -82,21 +82,21 @@ export function TokenCard({
 
         <button
           type="button"
-          className={`broadcast-chip ${isBroadcasting ? "live" : ""}`}
+          className={`broadcast-chip ${isOnStream ? "live" : ""}`}
           onClick={(event) => {
             event.stopPropagation();
-            onBroadcast(token);
+            onQueue(token);
           }}
-          aria-label={`Broadcast $${token.symbol} on Mina's desk`}
-          title="Broadcast this on Mina's live desk"
+          aria-label={`Queue $${token.symbol} on stream`}
+          title="Queue on Mina's livestream"
         >
           <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden>
             <path
               fill="currentColor"
-              d="M3 10v4h3l5 4V6L6 10H3zm12.5 2a2.5 2.5 0 0 0-1.5-2.3v4.6a2.5 2.5 0 0 0 1.5-2.3zm-1.5-6.1v2.1a4.5 4.5 0 0 1 0 8v2.1a6.5 6.5 0 0 0 0-12.2z"
+              d="M8 5v14l11-7L8 5zm-5 2h2v10H3V7zm16 0h2v10h-2V7z"
             />
           </svg>
-          {isBroadcasting ? "On air" : "Broadcast this"}
+          {isOnStream ? "On stream" : "Queue on Stream"}
         </button>
       </div>
     </article>
