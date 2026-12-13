@@ -84,7 +84,7 @@ export function DispatchApp() {
       return b.momentumScore - a.momentumScore;
     });
     return list;
-  }, [activeFeed, safety, query, sort]);
+  }, [activeFeed, safety, query, sort, tab]);
 
   const briefTokens = useMemo(() => {
     const pool = [...(trending?.tokens || [])];
