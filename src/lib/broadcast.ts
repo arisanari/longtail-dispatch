@@ -10,27 +10,27 @@ export const ANCHOR = {
 } as const;
 
 export const EXPRESSION_SRC: Record<AnchorExpression, string> = {
-  reporting: "/anchor/reporting.jpg",
-  excited: "/anchor/excited.jpg",
-  alert: "/anchor/alert.jpg",
+  reporting: "/anchor/reporting.png",
+  excited: "/anchor/excited.png",
+  alert: "/anchor/alert.png",
 };
 
-/** Full pixel-aligned sprite set for Live2D-style blink + lip-sync. */
+/** Transparent PNG cutouts — pixel-aligned blink + lip-sync set. */
 export const MINA_SPRITES = {
   reporting: {
-    open: "/anchor/reporting.jpg",
-    closed: "/anchor/reporting-closed.jpg",
-    blink: "/anchor/reporting-blink.jpg",
+    open: "/anchor/reporting.png",
+    closed: "/anchor/reporting-closed.png",
+    blink: "/anchor/reporting-blink.png",
   },
   excited: {
-    open: "/anchor/excited.jpg",
-    closed: "/anchor/excited-closed.jpg",
-    blink: "/anchor/excited-blink.jpg",
+    open: "/anchor/excited.png",
+    closed: "/anchor/excited-closed.png",
+    blink: "/anchor/excited-blink.png",
   },
   alert: {
-    open: "/anchor/alert-open.jpg",
-    closed: "/anchor/alert.jpg",
-    blink: "/anchor/alert-blink.jpg",
+    open: "/anchor/alert-open.png",
+    closed: "/anchor/alert.png",
+    blink: "/anchor/alert-blink.png",
   },
 } as const;
 
