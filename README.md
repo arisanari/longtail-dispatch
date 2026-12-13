@@ -2,12 +2,13 @@
 
 Editorial Solana long-tail newsroom for the **Long Tail: a CoinGecko API Hackathon on Solana** (Analytics, Data & Media track).
 
-LongTail Dispatch turns live CoinGecko Onchain pool data into a 1-minute readable desk brief and news cards for emerging Solana tokens — with transparent momentum/risk badges and live Solana RPC holder concentration checks.
+LongTail Dispatch turns live CoinGecko Onchain pool data into a **VTuber live news broadcast**: Mina, the LongTail News Anchor, reads breaking Solana long-tail bulletins with expression switching, teleprompter scripts, optional browser speech synthesis, and news cards with transparent momentum/risk badges plus Solana RPC holder concentration checks.
 
 ## Why it is useful
 
 - Surfaces **long-tail** Solana tokens (bluechips/stables filtered out) instead of recycling majors.
-- Converts raw pool JSON into editorial cards: price, 1h/24h change, volume, liquidity, buy/sell flow, pool age, DEX, and rule-based signal badges.
+- Hosts a broadcast desk with Mina (reporting / excited / alert portraits) reading live CoinGecko metrics as natural English bulletins — with Read Aloud, auto-cycle, and a scrolling ticker.
+- Converts raw pool JSON into editorial cards: price, 1h/24h change, volume, liquidity, buy/sell flow, pool age, DEX, rule-based signal badges, and a **Broadcast this** action that puts any card on Mina’s desk.
 - Adds a meaningful Solana check in the deep-dive drawer: **total supply** + **top-10 holder concentration %** from mainnet RPC.
 - Works immediately with zero keys via GeckoTerminal public onchain endpoints, and upgrades cleanly when `COINGECKO_API_KEY` is set.
 
@@ -57,9 +58,9 @@ Responses are cached in-memory for **60 seconds**. Major bluechip/stable mints a
 
 ## Screenshots
 
-![Desk brief and hero](docs/screenshots/01-brief-hero.png)
+![Mina VTuber broadcast hero](docs/screenshots/01-brief-hero.png)
 
-![Trending long-tail feed](docs/screenshots/02-trending-feed.png)
+![Trending long-tail feed with Broadcast this](docs/screenshots/02-trending-feed.png)
 
 ![Deep-dive drawer with chart and Solana concentration](docs/screenshots/03-deep-dive-drawer.png)
 

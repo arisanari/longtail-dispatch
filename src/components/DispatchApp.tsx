@@ -2,8 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import type { FeedResponse, LongTailToken } from "@/lib/types";
-import { buildBriefCopy, formatPct, formatUsd } from "@/lib/format";
-import { AnchorMascot } from "./AnchorMascot";
+import { BroadcastStage } from "./BroadcastStage";
 import { TokenCard } from "./TokenCard";
 import { TokenDrawer } from "./TokenDrawer";
 
@@ -20,7 +19,7 @@ export function DispatchApp() {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [selected, setSelected] = useState<LongTailToken | null>(null);
-  const [briefCopied, setBriefCopied] = useState(false);
+  const [broadcastToken, setBroadcastToken] = useState<LongTailToken | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -64,7 +63,6 @@ export function DispatchApp() {
   const filtered = useMemo(() => {
     let list = [...(activeFeed?.tokens || [])];
     if (safety) {
-      // Fresh launches often start thinner; keep a softer floor on that tab.
       const minLiquidity = tab === "fresh" ? 2_500 : 10_000;
       list = list.filter((t) => t.liquidityUsd >= minLiquidity);
     }
@@ -86,21 +84,15 @@ export function DispatchApp() {
     return list;
   }, [activeFeed, safety, query, sort, tab]);
 
-  const briefTokens = useMemo(() => {
+  const deskTokens = useMemo(() => {
     const pool = [...(trending?.tokens || [])];
     pool.sort((a, b) => b.momentumScore - a.momentumScore);
-    return pool.slice(0, 3);
+    return pool.slice(0, 12);
   }, [trending]);
 
-  async function copyDeskBrief() {
-    const text = buildBriefCopy(briefTokens);
-    try {
-      await navigator.clipboard.writeText(text);
-      setBriefCopied(true);
-      window.setTimeout(() => setBriefCopied(false), 1600);
-    } catch {
-      setBriefCopied(false);
-    }
+  function broadcastThis(token: LongTailToken) {
+    setBroadcastToken(token);
+    window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
   return (
@@ -110,7 +102,7 @@ export function DispatchApp() {
           <span className="brand-mark" aria-hidden />
           <div>
             <p className="brand-name">LongTail Dispatch</p>
-            <p className="brand-tag">Solana long-tail newsroom</p>
+            <p className="brand-tag">Mina · Solana long-tail desk</p>
           </div>
         </div>
         <div className="header-meta">
@@ -128,53 +120,13 @@ export function DispatchApp() {
         </div>
       </header>
 
-      <section className="brief-hero">
-        <div className="brief-copy">
-          <p className="kicker">1-Minute Long-Tail Brief</p>
-          <h1>LongTail Dispatch</h1>
-          <p className="lede">
-            Emerging Solana tokens, distilled into clear news cards with live
-            CoinGecko pool metrics and Solana RPC concentration checks.
-          </p>
-          <div className="brief-cta">
-            <button type="button" className="primary-btn" onClick={copyDeskBrief}>
-              {briefCopied ? "Brief copied" : "Copy desk brief"}
-            </button>
-            <a className="ghost-btn" href="#feed">
-              Open the wire
-            </a>
-          </div>
-        </div>
-
-        <div className="brief-stage">
-          <AnchorMascot className="mascot float-in" />
-          <div className="brief-board">
-            <p className="board-label">Pip&apos;s top three right now</p>
-            {loading && !briefTokens.length ? (
-              <p className="board-empty">Gathering live deskside signals…</p>
-            ) : briefTokens.length ? (
-              <ol>
-                {briefTokens.map((token, index) => (
-                  <li key={token.mint}>
-                    <button type="button" onClick={() => setSelected(token)}>
-                      <span className="rank">{index + 1}</span>
-                      <span className="brief-token">
-                        <strong>${token.symbol}</strong>
-                        <em>
-                          1h {formatPct(token.change1h)} · vol{" "}
-                          {formatUsd(token.volume24h, true)}
-                        </em>
-                      </span>
-                    </button>
-                  </li>
-                ))}
-              </ol>
-            ) : (
-              <p className="board-empty">No long-tail leaders yet.</p>
-            )}
-          </div>
-        </div>
-      </section>
+      <BroadcastStage
+        tokens={deskTokens}
+        loading={loading}
+        featuredOverride={broadcastToken}
+        onOpenDeepDive={setSelected}
+        onClearOverride={() => setBroadcastToken(null)}
+      />
 
       <section className="feed-section" id="feed">
         <div className="feed-toolbar">
@@ -257,6 +209,8 @@ export function DispatchApp() {
                 token={token}
                 index={index}
                 onOpen={setSelected}
+                onBroadcast={broadcastThis}
+                isBroadcasting={broadcastToken?.mint === token.mint}
               />
             ))}
           </div>
@@ -276,6 +230,7 @@ export function DispatchApp() {
           <p>
             Analytics, Data & Media track entry for Long Tail: a CoinGecko API
             Hackathon on Solana. Live data only — never fabricated token metrics.
+            Hosted on-desk by Mina, LongTail News Anchor.
           </p>
         </div>
         <div className="footer-links">
