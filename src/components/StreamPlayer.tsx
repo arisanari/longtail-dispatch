@@ -4,7 +4,6 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { LongTailToken, OhlcvCandle } from "@/lib/types";
 import {
   ANCHOR,
-  EXPRESSION_SRC,
   buildClipSummary,
   buildStreamerReaction,
   pickEnglishFemaleVoice,
@@ -12,6 +11,7 @@ import {
 } from "@/lib/broadcast";
 import { formatPct, formatUsd } from "@/lib/format";
 import { Area, AreaChart, ResponsiveContainer } from "recharts";
+import { MinaLive2D } from "./MinaLive2D";
 
 type OnchainHud = {
   top10HolderPct: number;
@@ -43,11 +43,14 @@ export function StreamPlayer({
 }) {
   const [onchain, setOnchain] = useState<OnchainHud | null>(null);
   const [spark, setSpark] = useState<OhlcvCandle[]>([]);
-  const [speaking, setSpeaking] = useState(false);
+  const [voiceSpeaking, setVoiceSpeaking] = useState(false);
+  const [typedText, setTypedText] = useState("");
+  const [typing, setTyping] = useState(false);
   const [copied, setCopied] = useState(false);
   const [now, setNow] = useState<Date | null>(null);
   const voiceRef = useRef<SpeechSynthesisVoice | null>(null);
   const lastSpokenRef = useRef<string>("");
+  const lastTypedRef = useRef<string>("");
   const mint = token?.mint || "";
   const poolAddress = token?.poolAddress || "";
 
@@ -58,6 +61,8 @@ export function StreamPlayer({
   const subtitle = token
     ? buildStreamerReaction(token, concentration)
     : "Waiting on live CoinGecko Solana long-tail movers… hang tight chat!";
+
+  const speaking = typing || voiceSpeaking;
 
   useEffect(() => {
     const boot = window.setTimeout(() => setNow(new Date()), 0);
@@ -121,6 +126,40 @@ export function StreamPlayer({
     };
   }, [mint, poolAddress, onConcentration]);
 
+  // Typewriter subtitle whenever reaction text changes.
+  useEffect(() => {
+    if (lastTypedRef.current === subtitle) return;
+    lastTypedRef.current = subtitle;
+    let cancelled = false;
+    let i = 0;
+    let timer = 0;
+
+    const tick = () => {
+      if (cancelled) return;
+      i += 1;
+      setTypedText(subtitle.slice(0, i));
+      if (i >= subtitle.length) {
+        setTyping(false);
+        return;
+      }
+      const ch = subtitle[i - 1];
+      const delay =
+        ch === " " ? 28 : /[.,!?]/.test(ch) ? 90 : 16 + (i % 3) * 4;
+      timer = window.setTimeout(tick, delay);
+    };
+
+    timer = window.setTimeout(() => {
+      setTypedText("");
+      setTyping(true);
+      tick();
+    }, 0);
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [subtitle]);
+
   const reactionKey = `${mint}:${Math.round(concentration || 0)}`;
 
   useEffect(() => {
@@ -137,9 +176,9 @@ export function StreamPlayer({
       voiceRef.current ||
       pickEnglishFemaleVoice(window.speechSynthesis.getVoices());
     if (voice) utterance.voice = voice;
-    utterance.onstart = () => setSpeaking(true);
-    utterance.onend = () => setSpeaking(false);
-    utterance.onerror = () => setSpeaking(false);
+    utterance.onstart = () => setVoiceSpeaking(true);
+    utterance.onend = () => setVoiceSpeaking(false);
+    utterance.onerror = () => setVoiceSpeaking(false);
     window.speechSynthesis.speak(utterance);
   }, [voiceEnabled, reactionKey, subtitle, token]);
 
@@ -164,7 +203,7 @@ export function StreamPlayer({
   function toggleVoice() {
     if (voiceEnabled && typeof window !== "undefined" && window.speechSynthesis) {
       window.speechSynthesis.cancel();
-      setSpeaking(false);
+      setVoiceSpeaking(false);
     }
     onToggleVoice();
   }
@@ -177,13 +216,7 @@ export function StreamPlayer({
       <div className={`stream-stage ${speaking ? "is-speaking" : ""}`}>
         <div className="stream-frame">
           <div className="stream-glow" aria-hidden />
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            key={expression}
-            src={EXPRESSION_SRC[expression]}
-            alt={`${ANCHOR.name} ${expression}`}
-            className="stream-portrait"
-          />
+          <MinaLive2D expression={expression} speaking={speaking} />
 
           <div className="hud-top-left">
             <span className="live-pill">
@@ -270,13 +303,18 @@ export function StreamPlayer({
           </div>
 
           <div className="subtitle-bar" aria-live="polite">
-            <span className="subtitle-name">{ANCHOR.name}</span>
-            <p>{subtitle}</p>
-            <div className={`soundwave ${speaking ? "active" : ""}`} aria-hidden>
-              {Array.from({ length: 6 }).map((_, i) => (
-                <span key={i} style={{ animationDelay: `${i * 0.07}s` }} />
-              ))}
+            <div className="subtitle-identity">
+              <span className="subtitle-name">{ANCHOR.name}</span>
+              <div className={`mic-wave ${speaking ? "active" : ""}`} aria-hidden>
+                {Array.from({ length: 5 }).map((_, i) => (
+                  <span key={i} style={{ animationDelay: `${i * 0.08}s` }} />
+                ))}
+              </div>
             </div>
+            <p className="subtitle-text">
+              {typedText}
+              {typing ? <span className="type-caret" aria-hidden /> : null}
+            </p>
           </div>
 
           <div className="stream-clock">
@@ -300,6 +338,7 @@ export function StreamPlayer({
           <p className="stream-sub">
             {tokens.length} long-tail movers on the wire · expression:{" "}
             {expression}
+            {speaking ? " · lip-sync" : ""}
           </p>
         </div>
         <div className="stream-controls">

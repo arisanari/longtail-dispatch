@@ -15,6 +15,37 @@ export const EXPRESSION_SRC: Record<AnchorExpression, string> = {
   alert: "/anchor/alert.jpg",
 };
 
+/** Full pixel-aligned sprite set for Live2D-style blink + lip-sync. */
+export const MINA_SPRITES = {
+  reporting: {
+    open: "/anchor/reporting.jpg",
+    closed: "/anchor/reporting-closed.jpg",
+    blink: "/anchor/reporting-blink.jpg",
+  },
+  excited: {
+    open: "/anchor/excited.jpg",
+    closed: "/anchor/excited-closed.jpg",
+    blink: "/anchor/excited-blink.jpg",
+  },
+  alert: {
+    open: "/anchor/alert-open.jpg",
+    closed: "/anchor/alert.jpg",
+    blink: "/anchor/alert-blink.jpg",
+  },
+} as const;
+
+export const ALL_MINA_SPRITE_URLS = [
+  MINA_SPRITES.reporting.open,
+  MINA_SPRITES.reporting.closed,
+  MINA_SPRITES.reporting.blink,
+  MINA_SPRITES.excited.open,
+  MINA_SPRITES.excited.closed,
+  MINA_SPRITES.excited.blink,
+  MINA_SPRITES.alert.open,
+  MINA_SPRITES.alert.closed,
+  MINA_SPRITES.alert.blink,
+] as const;
+
 export function pickExpression(
   token: LongTailToken,
   top10HolderPct?: number | null,
