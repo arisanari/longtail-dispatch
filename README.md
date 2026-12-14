@@ -4,7 +4,13 @@
 
 **Track:** Analytics, Data & Media
 
+**Live demo:** https://longtail-dispatch.vercel.app  
+**Demo video:** (coming soon)  
+**GitHub:** https://github.com/arisanari/longtail-dispatch
+
 Watch Mina react to emerging Solana tokens with punchy streamer commentary, Super Chat–style market alerts, live CoinGecko pool metrics, and Solana RPC top-10 holder concentration checks. Every number on screen is live — never fabricated.
+
+The **deployed** instance at the live demo URL uses the **CoinGecko Onchain API (Demo plan)** with the API key set **server-side only** (`COINGECKO_API_KEY` / `COINGECKO_API_TIER=demo` on Vercel — never `NEXT_PUBLIC_*`). API responses report `source: "demo"`.
 
 ## Features
 
