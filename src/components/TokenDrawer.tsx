@@ -8,7 +8,9 @@ import {
   formatPct,
   formatUsd,
 } from "@/lib/format";
+import { scoreRisk } from "@/lib/risk";
 import { PriceChart } from "./PriceChart";
+import { RiskBadge } from "./RiskBadge";
 import { SignalBadge } from "./SignalBadge";
 
 type OnchainPayload = SolanaTokenOnchain & { cached?: boolean };
@@ -90,6 +92,7 @@ export function TokenDrawer({
   if (!token) return null;
 
   const concentration = onchain?.top10HolderPct ?? null;
+  const risk = scoreRisk(token, concentration);
   const concentrationTone =
     concentration == null
       ? "neutral"
@@ -138,6 +141,29 @@ export function TokenDrawer({
         </header>
 
         <div className="drawer-body">
+          <section className="drawer-section">
+            <div className="section-head">
+              <h3>Risk heuristic</h3>
+              <span>Transparent scoring</span>
+            </div>
+            <div className="risk-panel">
+              <div className="risk-panel-head">
+                <RiskBadge risk={risk} />
+                <span className="risk-disclaimer">Score {risk.score}</span>
+              </div>
+              {risk.reasons.length ? (
+                <ul className="risk-reasons">
+                  {risk.reasons.map((reason) => (
+                    <li key={reason.id}>{reason.label}</li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="risk-disclaimer">{risk.cite}</p>
+              )}
+              <p className="risk-disclaimer">{risk.disclaimer}</p>
+            </div>
+          </section>
+
           <section className="drawer-section">
             <div className="section-head">
               <h3>Live price path</h3>

@@ -12,6 +12,9 @@ Watch Mina react to emerging Solana tokens with punchy streamer commentary, Supe
 - Chat Super Chats and messages are generated from **real** CoinGecko pool stats; clicking one puts that token on stream.
 - Viewers can ask Mina in chat (symbol / name / mint) or tap prompt chips; she answers with live data.
 - Deep Dive drawer: full OHLCV chart, Solana concentration, Solscan / GeckoTerminal / Jupiter links.
+- **Risk heuristic** (SAFE-ish / CAUTION / DANGER) from liquidity, vol/liq, pool age, buy/sell tape, moves, and Solana top-10 holders — badges on cards, HUD, and deep dive with the top reasons. Not financial advice.
+- Mina’s streamer persona (tail gang, catchphrases, chat callouts, session memory) cites those risk reasons on coverage.
+- **Voice:** Kokoro TTS in-browser (Apache-2.0, `kokoro-js` / Transformers.js) with calm `af_heart` when Voice On; falls back to English `speechSynthesis` if WASM/WebGPU can’t load.
 
 ## Local setup
 
@@ -74,6 +77,10 @@ Responses are cached in-memory for **60 seconds**.
 | `npm start` | Serve production build |
 | `npm run lint` | ESLint |
 
+## Voice credits
+
+Mina’s optional local voice uses **[Kokoro](https://github.com/hexgrad/kokoro)** (`kokoro-js`, Apache-2.0) running entirely in the browser. The model downloads only after you click **Voice On**. If Kokoro can’t start, the app falls back to the browser’s `speechSynthesis` English female voice.
+
 ## Disclaimer
 
-LongTail Dispatch is a hackathon analytics/media demo. Streamer reactions are entertainment over live market data — not financial advice.
+LongTail Dispatch is a hackathon analytics/media demo. Streamer reactions and risk badges are entertainment / transparent heuristics over live market data — **not financial advice**.

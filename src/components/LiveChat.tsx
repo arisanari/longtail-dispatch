@@ -17,12 +17,16 @@ export function LiveChat({
   tokens,
   featuredMint,
   concentration,
+  holderPctByMint,
   onFeatureToken,
+  onChatFocus,
 }: {
   tokens: LongTailToken[];
   featuredMint?: string | null;
   concentration?: number | null;
-  onFeatureToken: (token: LongTailToken) => void;
+  holderPctByMint?: Record<string, number>;
+  onFeatureToken: (token: LongTailToken, viewerName?: string | null) => void;
+  onChatFocus?: (active: boolean) => void;
 }) {
   const [messages, setMessages] = useState<StreamChatMessage[]>(() =>
     seedChatFeed(tokens),
@@ -62,10 +66,26 @@ export function LiveChat({
 
   const viewerCount = (1280 + tokens.length * 37).toLocaleString("en-US");
 
+  function pulseChatFocus() {
+    onChatFocus?.(true);
+    window.setTimeout(() => onChatFocus?.(false), 2600);
+  }
+
   function featureFromMessage(message: StreamChatMessage) {
     if (!message.tokenMint) return;
     const token = tokens.find((t) => t.mint === message.tokenMint);
-    if (token) onFeatureToken(token);
+    if (!token) return;
+    pulseChatFocus();
+    onFeatureToken(token, message.user);
+    const top10 =
+      (token.mint === featuredMint ? concentration : null) ??
+      holderPctByMint?.[token.mint] ??
+      null;
+    const reply = minaChatReply(token, top10, message.user);
+    setMessages((prev) => [
+      ...prev,
+      { ...reply, id: nextId("mina-thanks"), createdAt: Date.now() },
+    ]);
   }
 
   function askMina(raw: string) {
@@ -92,18 +112,20 @@ export function LiveChat({
           kind: "chat",
           tone: "mina",
           user: "Mina",
-          text: "Hmm, I can't match that to a live long-tail pool on the CoinGecko wire yet. Try a symbol, name, or mint from the queue!",
+          text: "Hmm, I can't match that to a live long-tail pool on the CoinGecko wire yet. Try a symbol, name, or mint from the queue, tail gang!",
           createdAt: stamp + 1,
         },
       ]);
       return;
     }
 
-    onFeatureToken(token);
-    const reply = minaChatReply(
-      token,
-      token.mint === featuredMint ? concentration ?? null : null,
-    );
+    pulseChatFocus();
+    onFeatureToken(token, "You");
+    const top10 =
+      (token.mint === featuredMint ? concentration : null) ??
+      holderPctByMint?.[token.mint] ??
+      null;
+    const reply = minaChatReply(token, top10, "You");
     setMessages((prev) => [
       ...prev,
       { ...reply, id: nextId("mina"), createdAt: stamp + 1 },
@@ -131,19 +153,21 @@ export function LiveChat({
           kind: "chat",
           tone: "mina",
           user: "Mina",
-          text: "Wire is still warming up — give CoinGecko a second!",
+          text: "Wire is still warming up — give CoinGecko a second, tail gang!",
           createdAt: stamp + 1,
         },
       ]);
       return;
     }
-    onFeatureToken(token);
-    const reply = minaChatReply(
-      token,
-      kind === "holders" || token.mint === featuredMint
-        ? concentration ?? null
-        : null,
-    );
+    pulseChatFocus();
+    onFeatureToken(token, "You");
+    const top10 =
+      (kind === "holders" || token.mint === featuredMint
+        ? concentration
+        : null) ??
+      holderPctByMint?.[token.mint] ??
+      null;
+    const reply = minaChatReply(token, top10, "You");
     setMessages((prev) => [
       ...prev,
       { ...reply, id: nextId("mina"), createdAt: stamp + 1 },

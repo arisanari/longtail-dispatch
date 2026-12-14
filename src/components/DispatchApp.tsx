@@ -25,6 +25,10 @@ export function DispatchApp() {
   const [voiceEnabled, setVoiceEnabled] = useState(false);
   const [autoStream, setAutoStream] = useState(true);
   const [concentration, setConcentration] = useState<number | null>(null);
+  const [holderPctByMint, setHolderPctByMint] = useState<Record<string, number>>(
+    {},
+  );
+  const [chatFocus, setChatFocus] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -124,14 +128,18 @@ export function DispatchApp() {
   }, [autoStream, pinned, streamQueue.length]);
 
   const featureToken = useCallback(
-    (token: LongTailToken, opts?: { scroll?: boolean }) => {
+    (
+      token: LongTailToken,
+      opts?: { scroll?: boolean; viewerName?: string | null },
+    ) => {
       setPinned(token);
-      setConcentration(null);
+      setConcentration(holderPctByMint[token.mint] ?? null);
       if (opts?.scroll !== false) {
         window.scrollTo({ top: 0, behavior: "smooth" });
       }
+      void opts?.viewerName;
     },
-    [],
+    [holderPctByMint],
   );
 
   const selectToken = useCallback(
@@ -143,9 +151,17 @@ export function DispatchApp() {
     [featureToken],
   );
 
-  const onConcentration = useCallback((pct: number | null) => {
-    setConcentration(pct);
-  }, []);
+  const featuredMint = featured?.mint ?? null;
+
+  const onConcentration = useCallback(
+    (pct: number | null) => {
+      setConcentration(pct);
+      if (featuredMint && pct != null) {
+        setHolderPctByMint((prev) => ({ ...prev, [featuredMint]: pct }));
+      }
+    },
+    [featuredMint],
+  );
 
   function nextToken() {
     if (!streamQueue.length) return;
@@ -190,13 +206,19 @@ export function DispatchApp() {
           onNext={nextToken}
           onOpenDeepDive={() => featured && setSelected(featured)}
           onConcentration={onConcentration}
+          stageZoom={Boolean(selected)}
+          chatFocus={chatFocus}
         />
         <LiveChat
           key={streamQueue.slice(0, 5).map((t) => t.mint).join("-") || "chat-empty"}
           tokens={allTokens.length ? allTokens : streamQueue}
           featuredMint={featured?.mint}
           concentration={concentration}
-          onFeatureToken={featureToken}
+          holderPctByMint={holderPctByMint}
+          onFeatureToken={(token, viewerName) =>
+            featureToken(token, { viewerName, scroll: true })
+          }
+          onChatFocus={setChatFocus}
         />
       </section>
 
@@ -301,6 +323,7 @@ export function DispatchApp() {
                 index={index}
                 onSelect={selectToken}
                 isOnStream={featured?.mint === token.mint}
+                top10HolderPct={holderPctByMint[token.mint] ?? null}
               />
             ))}
           </div>
@@ -320,7 +343,15 @@ export function DispatchApp() {
           <p>
             YouTube Live–style VTuber chaos desk for the CoinGecko API Hackathon
             on Solana. Every price, %, volume, liquidity, and holder figure is
-            live — never fabricated.
+            live — never fabricated. Risk badges are a transparent heuristic —
+            not financial advice.
+          </p>
+          <p className="footer-credit">
+            Voice: Kokoro TTS (Apache-2.0) via{" "}
+            <a href="https://github.com/hexgrad/kokoro" target="_blank" rel="noreferrer">
+              kokoro-js
+            </a>
+            , with browser speechSynthesis fallback.
           </p>
         </div>
         <div className="footer-links">

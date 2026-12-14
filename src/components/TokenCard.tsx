@@ -2,6 +2,8 @@
 
 import type { LongTailToken } from "@/lib/types";
 import { formatAge, formatPct, formatUsd } from "@/lib/format";
+import { scoreRisk } from "@/lib/risk";
+import { RiskBadge } from "./RiskBadge";
 import { SignalBadge } from "./SignalBadge";
 
 export function TokenCard({
@@ -9,14 +11,17 @@ export function TokenCard({
   index,
   onSelect,
   isOnStream,
+  top10HolderPct,
 }: {
   token: LongTailToken;
   index: number;
   onSelect: (token: LongTailToken) => void;
   isOnStream?: boolean;
+  top10HolderPct?: number | null;
 }) {
   const up1h = token.change1h >= 0;
   const up24h = token.change24h >= 0;
+  const risk = scoreRisk(token, top10HolderPct);
 
   return (
     <article
@@ -55,6 +60,8 @@ export function TokenCard({
             </div>
           </div>
         </div>
+
+        <RiskBadge risk={risk} />
 
         <dl className="token-stats">
           <div>

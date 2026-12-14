@@ -109,8 +109,18 @@ select {
 .section-head span,
 .risk-note,
 .stream-sub,
-.token-meta {
+.token-meta,
+.footer-credit {
   color: var(--muted);
+}
+
+.footer-credit {
+  margin: 0.55rem 0 0;
+  font-size: 0.82rem;
+}
+
+.footer-credit a {
+  color: var(--sea);
 }
 
 .brand-tag,
@@ -179,6 +189,7 @@ select {
   align-self: start;
   border-radius: 1.15rem;
   padding: 2px;
+  overflow: hidden;
   background:
     linear-gradient(135deg, rgba(45, 212, 191, 0.9), rgba(196, 181, 253, 0.8) 45%, rgba(251, 113, 133, 0.55));
   box-shadow: var(--shadow);
@@ -192,6 +203,12 @@ select {
   overflow: hidden;
   background: #05070d;
   isolation: isolate;
+  transform-origin: 32% 58%;
+  transition: transform 800ms cubic-bezier(0.33, 0.12, 0.2, 1);
+}
+
+.stream-frame.stage-zoom {
+  transform: scale(1.08);
 }
 
 .stream-glow {
@@ -274,6 +291,26 @@ select {
   filter: drop-shadow(0 16px 26px rgba(0, 0, 0, 0.5)) drop-shadow(0 0 18px rgba(167, 139, 250, 0.14));
 }
 
+/* Single-unit body wrapper: lean / chair-shift / hop — never per-sprite */
+.mina-body {
+  position: absolute;
+  inset: 0;
+  transform-origin: 50% 88%;
+  --mina-shift: 0%;
+  transform: translateX(var(--mina-shift)) translateY(0) scale(1);
+  transition: transform 700ms cubic-bezier(0.33, 0.1, 0.2, 1);
+  will-change: transform;
+}
+
+.mina-rig.is-leaning:not(.reduced) .mina-body {
+  transform: translateX(var(--mina-shift)) translateY(-2.4%) scale(1.06);
+  transition-duration: 850ms;
+}
+
+.mina-rig.fx-hop:not(.reduced) .mina-body {
+  animation: minaBodyHop 650ms cubic-bezier(0.2, 0.85, 0.25, 1);
+}
+
 .mina-parallax {
   position: absolute;
   inset: 0;
@@ -293,10 +330,6 @@ select {
 
 .mina-rig.is-speaking:not(.reduced) .mina-sway {
   animation: minaSpeak 0.38s ease-in-out infinite;
-}
-
-.mina-rig.fx-sparkle:not(.reduced) .mina-sway {
-  animation: minaHop 0.22s cubic-bezier(0.2, 0.9, 0.2, 1);
 }
 
 .mina-rig.fx-shake:not(.reduced) .mina-sway {
@@ -1451,6 +1484,19 @@ select {
   }
 }
 
+@keyframes minaBodyHop {
+  0%,
+  100% {
+    transform: translateX(var(--mina-shift, 0%)) translateY(0) scale(1);
+  }
+  40% {
+    transform: translateX(var(--mina-shift, 0%)) translateY(-8px) scale(1.02);
+  }
+  70% {
+    transform: translateX(var(--mina-shift, 0%)) translateY(-2px) scale(1.01);
+  }
+}
+
 @keyframes minaShake {
   0%,
   100% {
@@ -1658,7 +1704,8 @@ select {
 
   @media (prefers-reduced-motion: reduce) {
     .studio-cozy-glow,
-    .mina-sway {
+    .mina-sway,
+    .mina-body {
       animation: none !important;
     }
   }
@@ -1674,4 +1721,106 @@ select {
   .token-stats div:last-child {
     grid-column: 1 / -1;
   }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stream-frame.stage-zoom {
+    transform: none !important;
+  }
+  .mina-body,
+  .mina-rig.is-leaning .mina-body,
+  .mina-rig.fx-hop .mina-body {
+    transform: none !important;
+    animation: none !important;
+    transition: none !important;
+  }
+  .studio-cozy-glow,
+  .mina-sway {
+    animation: none !important;
+  }
+}
+
+.risk-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.22rem 0.55rem;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  width: fit-content;
+}
+
+.risk-badge.compact {
+  margin: 0.25rem 0 0.35rem;
+}
+
+.risk-badge-dot {
+  width: 0.45rem;
+  height: 0.45rem;
+  border-radius: 999px;
+  background: currentColor;
+}
+
+.risk-badge-why {
+  font-weight: 600;
+  opacity: 0.85;
+  max-width: 18ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.risk-safe {
+  background: rgba(45, 212, 191, 0.16);
+  color: #99f6e4;
+  border: 1px solid rgba(45, 212, 191, 0.35);
+}
+
+.risk-caution {
+  background: rgba(251, 191, 36, 0.16);
+  color: #fde68a;
+  border: 1px solid rgba(251, 191, 36, 0.4);
+}
+
+.risk-danger {
+  background: rgba(248, 113, 113, 0.18);
+  color: #fecaca;
+  border: 1px solid rgba(248, 113, 113, 0.45);
+}
+
+.risk-panel {
+  display: grid;
+  gap: 0.65rem;
+  padding: 0.85rem 0.95rem;
+  border-radius: 0.9rem;
+  background: rgba(8, 12, 22, 0.65);
+  border: 1px solid var(--line);
+}
+
+.risk-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.risk-reasons {
+  margin: 0;
+  padding-left: 1.1rem;
+  display: grid;
+  gap: 0.25rem;
+  color: var(--ink-soft);
+  font-size: 0.92rem;
+}
+
+.risk-disclaimer {
+  margin: 0;
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+
+.stream-btn.loading {
+  opacity: 0.75;
 }
