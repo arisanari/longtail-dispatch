@@ -1,4 +1,5 @@
 import type { LongTailToken } from "./types";
+import { formatSignedMove, moveDirection } from "./broadcast";
 import { formatAge, formatPct, formatUsd } from "./format";
 
 export type ChatTone = "pump" | "warn" | "fresh" | "flow" | "neutral" | "mina" | "viewer";
@@ -187,12 +188,26 @@ export function minaChatReply(
     top10HolderPct != null
       ? ` Top-10 wallets hold ${top10HolderPct.toFixed(1)}% (Solana RPC).`
       : "";
+  const dir = moveDirection(token.change1h);
+  const move1h = formatSignedMove(token.change1h);
+  const cool =
+    dir === "down" && token.change24h >= 40
+      ? ` Cooling off after a ${formatPct(token.change24h)} day.`
+      : "";
+  const lead =
+    dir === "up"
+      ? `On it! $${token.symbol} is ${move1h} (1h)`
+      : dir === "down"
+        ? token.change1h <= -8
+          ? `On it — careful though, $${token.symbol} is dumping (${move1h} in 1h)`
+          : `On it — careful, $${token.symbol} is ${move1h} (1h)`
+        : `On it! $${token.symbol} is holding (${move1h} in 1h)`;
   return {
     id: `mina-${token.mint}-${Date.now()}`,
     kind: "chat",
     tone: "mina",
     user: "Mina",
-    text: `On it! $${token.symbol} is ${formatPct(token.change1h)} (1h), vol ${formatUsd(token.volume24h, true)}, liq ${formatUsd(token.liquidityUsd, true)}.${tip} Pulling it onto stream now.`,
+    text: `${lead}, vol ${formatUsd(token.volume24h, true)}, liq ${formatUsd(token.liquidityUsd, true)}.${tip}${cool} Pulling it onto stream now.`,
     tokenMint: token.mint,
     tokenSymbol: token.symbol,
     createdAt: Date.now(),

@@ -200,14 +200,12 @@ export function TokenDrawer({
               <span>Rule-based signals</span>
             </div>
             <dl className="metric-grid">
-              <div>
-                <dt>MC</dt>
-                <dd>
-                  {token.marketCapUsd == null
-                    ? "—"
-                    : formatUsd(token.marketCapUsd, true)}
-                </dd>
-              </div>
+              {token.marketCapUsd != null ? (
+                <div>
+                  <dt>MC</dt>
+                  <dd>{formatUsd(token.marketCapUsd, true)}</dd>
+                </div>
+              ) : null}
               <div>
                 <dt>Liquidity</dt>
                 <dd>{formatUsd(token.liquidityUsd, true)}</dd>

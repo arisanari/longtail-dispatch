@@ -265,10 +265,10 @@ select {
 .mina-character {
   position: absolute;
   z-index: 1;
-  /* Preview composition: ~33% across; lifted so torso/tablet clear the subtitle bar */
-  left: 8%;
+  /* Preview composition: ~33% across; hoodie cutout is slightly wider, so scale gently */
+  left: 9%;
   bottom: 13%;
-  width: min(46%, 430px);
+  width: min(44%, 410px);
   height: 84%;
   pointer-events: none;
   filter: drop-shadow(0 16px 26px rgba(0, 0, 0, 0.5)) drop-shadow(0 0 18px rgba(167, 139, 250, 0.14));
@@ -1647,8 +1647,8 @@ select {
   }
 
   .mina-character {
-    width: min(58%, 380px);
-    left: 4%;
+    width: min(54%, 360px);
+    left: 5%;
     bottom: 16%;
     height: 80%;
   }
