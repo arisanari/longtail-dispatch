@@ -46,14 +46,26 @@ export function buildSuperChat(token: LongTailToken): StreamChatMessage | null {
   const volumeSpike = token.signals.some((s) => s.id === "volume_spike");
   const drop = token.change1h <= -12 || token.change24h <= -30;
 
-  if (momentum || (token.change1h >= 20 && token.volume24h >= 80_000)) {
+  if (momentum || (Math.abs(token.change1h) >= 20 && token.volume24h >= 80_000)) {
+    const change = token.change1h;
+    const rising = change >= 1;
+    const falling = change <= -1;
+    const moveVerb = rising
+      ? change >= 20
+        ? "blasting"
+        : "pumping"
+      : falling
+        ? change <= -12
+          ? "dumping"
+          : "bleeding"
+        : "holding";
     return {
-      id: `sc-pump-${token.mint}-${Math.round(token.change1h * 10)}`,
+      id: `sc-move-${token.mint}-${Math.round(change * 10)}`,
       kind: "superchat",
-      tone: "pump",
-      user: pickName(hashSeed(token.mint + "pump")),
-      amountLabel: "SUPER",
-      text: `$${token.symbol} blasting ${formatPct(token.change1h)} (1h) on ${formatUsd(token.volume24h, true)} volume — Mina cover this!!`,
+      tone: rising ? "pump" : falling ? "warn" : "neutral",
+      user: pickName(hashSeed(token.mint + (rising ? "pump" : falling ? "dump" : "flat"))),
+      amountLabel: rising ? "SUPER" : falling ? "ALERT" : "SUPER",
+      text: `$${token.symbol} ${moveVerb} ${formatPct(change)} (1h) on ${formatUsd(token.volume24h, true)} volume — Mina cover this!!`,
       tokenMint: token.mint,
       tokenSymbol: token.symbol,
       createdAt: Date.now(),

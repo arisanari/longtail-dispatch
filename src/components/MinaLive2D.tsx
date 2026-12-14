@@ -9,6 +9,11 @@ import {
 
 type FxKind = "none" | "sparkle" | "shake" | "nod";
 
+const ROOM_SOURCES = [
+  "/stage/streamer-room.webp",
+  "/stage/streamer-room.jpg",
+] as const;
+
 function rand(min: number, max: number) {
   return min + Math.random() * (max - min);
 }
@@ -36,17 +41,18 @@ export function MinaLive2D({
     speakingRef.current = speaking;
   }, [speaking]);
 
-  // Preload all 9 transparent PNG cutouts once.
+  // Preload transparent PNG cutouts + room backdrop once.
   useEffect(() => {
     let cancelled = false;
     let loaded = 0;
-    const images = ALL_MINA_SPRITE_URLS.map((src) => {
+    const urls = [...ALL_MINA_SPRITE_URLS, ...ROOM_SOURCES];
+    const images = urls.map((src) => {
       const img = new Image();
       img.decoding = "async";
       img.src = src;
       const mark = () => {
         loaded += 1;
-        if (!cancelled && loaded >= ALL_MINA_SPRITE_URLS.length) setReady(true);
+        if (!cancelled && loaded >= urls.length) setReady(true);
       };
       if (img.complete) {
         window.setTimeout(mark, 0);
@@ -73,7 +79,7 @@ export function MinaLive2D({
     return () => mq.removeEventListener("change", apply);
   }, []);
 
-  // Expression-change micro FX (Mina only — never the studio backdrop).
+  // Expression-change micro FX (Mina only — never the room backdrop).
   useEffect(() => {
     if (prevExpression.current === expression) return;
     prevExpression.current = expression;
@@ -192,15 +198,18 @@ export function MinaLive2D({
       onPointerMove={onPointerMove}
       onPointerLeave={onPointerLeave}
     >
-      {/* Stationary studio — never tilted/scaled with Mina */}
+      {/* Stationary streamer room — never tilted/scaled with Mina */}
       <div className="studio-backdrop" aria-hidden>
-        <div className="studio-wash" />
-        <div className="studio-grid" />
-        <div className="studio-bokeh">
-          {Array.from({ length: 10 }).map((_, i) => (
-            <span key={i} className={`orb orb-${i + 1}`} />
-          ))}
-        </div>
+        <picture>
+          <source srcSet="/stage/streamer-room.webp" type="image/webp" />
+          <img
+            src="/stage/streamer-room.jpg"
+            alt=""
+            draggable={false}
+            className="studio-room"
+          />
+        </picture>
+        <div className="studio-cozy-glow" />
         <div className="studio-vignette" />
       </div>
 
