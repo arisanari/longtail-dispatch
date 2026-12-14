@@ -8,7 +8,7 @@
 **Demo video:** (coming soon)  
 **GitHub:** https://github.com/arisanari/longtail-dispatch
 
-Watch Mina react to emerging Solana tokens with punchy streamer commentary, Super Chat–style market alerts, live CoinGecko pool metrics, and Solana RPC top-10 holder concentration checks. Every number on screen is live — never fabricated.
+Watch Mina react to emerging Solana tokens with punchy streamer commentary, Super Chat–style market alerts, live CoinGecko pool metrics, and Solana RPC top-10 holder concentration checks. Market data on screen — prices, price changes, volume, liquidity, buys/sells, pool age, top-10 holder concentration, and the risk badges derived from them — is live from the CoinGecko Onchain API and Solana mainnet RPC, never fabricated. The "watching" viewer count, the chat usernames, and other stream flavor are simulated for the livestream presentation; the chat messages and Super Chat–style alerts themselves are generated from real token data.
 
 The **deployed** instance at the live demo URL uses the **CoinGecko Onchain API (Demo plan)** with the API key set **server-side only** (`COINGECKO_API_KEY` / `COINGECKO_API_TIER=demo` on Vercel — never `NEXT_PUBLIC_*`). API responses report `source: "demo"`.
 
