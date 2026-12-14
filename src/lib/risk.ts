@@ -282,9 +282,25 @@ export function scoreRisk(
   if (level === "safe" && !safeGate) {
     level = "caution";
     if (!riskReasons.length) {
+      // Prefer a concrete, speakable miss over jargon like "evidence gate".
+      let gateLabel = "Not enough positive evidence yet";
+      if (token.liquidityUsd < 150_000) {
+        gateLabel = `Liquidity only ${formatUsd(token.liquidityUsd, true)}`;
+      } else if (token.poolAgeHours < 24 * 7) {
+        gateLabel = `Pool only ${formatAge(token.poolAgeHours)} old`;
+      } else if (!calmMoves) {
+        gateLabel =
+          Math.abs(token.change24h) >= 80
+            ? `24h ${token.change24h.toFixed(0)}% still hot`
+            : `1h ${token.change1h.toFixed(1)}% still hot`;
+      } else if (volLiq >= 8) {
+        gateLabel = `Vol/liq ${volLiq.toFixed(1)}× still elevated`;
+      } else if (hasConcentration && (top10HolderPct as number) >= 35) {
+        gateLabel = `Top-10 hold ${(top10HolderPct as number).toFixed(1)}%`;
+      }
       riskReasons.push({
         id: "gate",
-        label: "Doesn't clear SAFE-ish evidence gate yet",
+        label: gateLabel,
         points: 8,
         polarity: "risk",
       });

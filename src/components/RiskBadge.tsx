@@ -7,16 +7,18 @@ export function RiskBadge({
   risk: RiskVerdict;
   compact?: boolean;
 }) {
+  const why = !compact && risk.reasons[0] ? risk.reasons[0].label : null;
+  const tooltip = [risk.cite, risk.disclaimer].filter(Boolean).join(" · ");
+
   return (
     <span
       className={`risk-badge ${riskLevelClass(risk.level)} ${compact ? "compact" : ""}`}
-      title={`${risk.cite} · ${risk.disclaimer}`}
+      title={tooltip}
+      aria-label={`${risk.label}${why ? `: ${why}` : ""}`}
     >
       <span className="risk-badge-dot" aria-hidden />
-      {risk.label}
-      {!compact && risk.reasons[0] ? (
-        <span className="risk-badge-why">{risk.reasons[0].label}</span>
-      ) : null}
+      <span className="risk-badge-label">{risk.label}</span>
+      {why ? <span className="risk-badge-why">{why}</span> : null}
     </span>
   );
 }

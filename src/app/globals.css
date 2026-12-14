@@ -1742,14 +1742,17 @@ select {
 
 .risk-badge {
   display: inline-flex;
-  align-items: center;
-  gap: 0.35rem;
-  padding: 0.22rem 0.55rem;
-  border-radius: 999px;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 0.2rem 0.4rem;
+  max-width: 100%;
+  padding: 0.28rem 0.6rem;
+  border-radius: 0.65rem;
   font-size: 0.72rem;
   font-weight: 800;
   letter-spacing: 0.03em;
   width: fit-content;
+  line-height: 1.25;
 }
 
 .risk-badge.compact {
@@ -1759,17 +1762,19 @@ select {
 .risk-badge-dot {
   width: 0.45rem;
   height: 0.45rem;
+  margin-top: 0.2rem;
+  flex-shrink: 0;
   border-radius: 999px;
   background: currentColor;
 }
 
 .risk-badge-why {
   font-weight: 600;
-  opacity: 0.85;
-  max-width: 18ch;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  opacity: 0.9;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  max-width: min(36ch, 100%);
 }
 
 .risk-safe {
