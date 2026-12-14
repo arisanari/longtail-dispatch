@@ -249,11 +249,12 @@ select {
 
 .studio-room {
   object-fit: cover;
-  object-position: center;
+  /* Tighter crop behind larger Mina so the room feels less empty */
+  object-position: 34% 40%;
   /* Slight soft focus so Mina pops; scale covers blur fringe */
-  filter: blur(1.2px);
-  transform: scale(1.02);
-  transform-origin: center;
+  filter: blur(1px);
+  transform: scale(1.16);
+  transform-origin: 32% 46%;
   user-select: none;
   pointer-events: none;
 }
@@ -282,13 +283,19 @@ select {
 .mina-character {
   position: absolute;
   z-index: 1;
-  /* Preview composition: ~33% across; hoodie cutout is slightly wider, so scale gently */
-  left: 9%;
-  bottom: 13%;
-  width: min(44%, 410px);
-  height: 84%;
+  /*
+   * Larger presence vs prior (left 9% / bottom 13% / width ~44% / 410px):
+   * ~1.65–1.75× width, bottom-anchored, ~72–78% of player height for the
+   * square cutout — head stays below the LIVE row, clear of $TOKEN HUD.
+   */
+  left: 0.5%;
+  bottom: 0;
+  /* ~1.7–1.9× prior 410px cap; at 1920×1080 fill ≈70–75% player height */
+  width: min(68%, 800px);
+  height: 82%;
+  max-height: 85%;
   pointer-events: none;
-  filter: drop-shadow(0 16px 26px rgba(0, 0, 0, 0.5)) drop-shadow(0 0 18px rgba(167, 139, 250, 0.14));
+  filter: drop-shadow(0 18px 28px rgba(0, 0, 0, 0.55)) drop-shadow(0 0 18px rgba(167, 139, 250, 0.14));
 }
 
 /* Single-unit body wrapper: lean / chair-shift / hop — never per-sprite */
@@ -362,7 +369,8 @@ select {
   width: 100%;
   height: 100%;
   object-fit: contain;
-  object-position: bottom center;
+  /* Bias left so the larger cutout stays clear of the top-right $TOKEN HUD */
+  object-position: bottom left;
   /* Instant PNGTuber swaps — never opacity-crossfade (causes see-through frames) */
   opacity: 1;
   visibility: hidden;
@@ -415,6 +423,11 @@ select {
 .stream-clock {
   position: absolute;
   z-index: 3;
+}
+
+.hud-top-left,
+.hud-top-right {
+  z-index: 5;
 }
 
 .hud-top-left {
@@ -549,17 +562,20 @@ select {
 
 .subtitle-bar {
   left: 0.7rem;
-  right: 0.7rem;
+  /* Keep clear of the top-right token HUD column while sitting over Mina's feet, not her face */
+  right: max(0.7rem, min(42%, 252px));
   bottom: 0.7rem;
+  z-index: 4;
   display: grid;
   grid-template-columns: auto 1fr;
   gap: 0.65rem;
   align-items: end;
-  padding: 0.65rem 0.75rem;
+  padding: 0.55rem 0.7rem;
   border-radius: 0.85rem;
   background: rgba(7, 11, 18, 0.82);
   border: 1px solid rgba(255, 255, 255, 0.1);
   backdrop-filter: blur(10px);
+  max-height: 5.4rem;
 }
 
 .subtitle-identity {
@@ -1693,13 +1709,33 @@ select {
 
   .subtitle-bar {
     grid-template-columns: 1fr;
+    max-height: 3.1rem;
+    right: max(0.5rem, min(46%, 168px));
+    padding: 0.35rem 0.5rem;
+    overflow: hidden;
+  }
+
+  .subtitle-text {
+    font-size: 0.72rem;
+    line-height: 1.25;
+    min-height: 0;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
   }
 
   .mina-character {
-    width: min(54%, 360px);
-    left: 5%;
-    bottom: 16%;
-    height: 80%;
+    /* Keep head under the wrapped LIVE row; subtitle over feet only */
+    width: min(68%, 280px);
+    left: 0%;
+    bottom: 0;
+    height: 56%;
+    max-height: 58%;
+  }
+
+  .hud-chip.gecko {
+    display: none;
   }
 
   @media (prefers-reduced-motion: reduce) {
