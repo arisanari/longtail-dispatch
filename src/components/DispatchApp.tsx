@@ -123,11 +123,25 @@ export function DispatchApp() {
     return () => window.clearInterval(id);
   }, [autoStream, pinned, streamQueue.length]);
 
-  const featureToken = useCallback((token: LongTailToken) => {
-    setPinned(token);
-    setConcentration(null);
-    window.scrollTo({ top: 0, behavior: "smooth" });
-  }, []);
+  const featureToken = useCallback(
+    (token: LongTailToken, opts?: { scroll?: boolean }) => {
+      setPinned(token);
+      setConcentration(null);
+      if (opts?.scroll !== false) {
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      }
+    },
+    [],
+  );
+
+  const selectToken = useCallback(
+    (token: LongTailToken) => {
+      // Card click: Mina covers it on stream AND deep-dive opens.
+      setSelected(token);
+      featureToken(token, { scroll: false });
+    },
+    [featureToken],
+  );
 
   const onConcentration = useCallback((pct: number | null) => {
     setConcentration(pct);
@@ -189,10 +203,16 @@ export function DispatchApp() {
       <section className="feed-section" id="feed">
         <div className="queue-head">
           <div>
-            <p className="kicker">Up Next on the Wire</p>
-            <h2>Stream queue</h2>
+            <p className="kicker">Live CoinGecko long-tail desk</p>
+            <h2>Token cards</h2>
+            <p className="feed-lede">
+              Click a card to put it on Mina&apos;s stream and open the deep dive
+              (price path + Solana RPC top-10 holders).
+            </p>
           </div>
-          {loading ? <span className="feed-meta">Loading CoinGecko desks…</span> : null}
+          {loading ? (
+            <span className="feed-meta">Loading CoinGecko desks…</span>
+          ) : null}
         </div>
 
         <div className="feed-toolbar">
@@ -279,8 +299,7 @@ export function DispatchApp() {
                 key={token.id}
                 token={token}
                 index={index}
-                onOpen={setSelected}
-                onQueue={featureToken}
+                onSelect={selectToken}
                 isOnStream={featured?.mint === token.mint}
               />
             ))}

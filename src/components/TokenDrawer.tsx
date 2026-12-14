@@ -201,8 +201,12 @@ export function TokenDrawer({
             </div>
             <dl className="metric-grid">
               <div>
-                <dt>24h volume</dt>
-                <dd>{formatUsd(token.volume24h, true)}</dd>
+                <dt>MC</dt>
+                <dd>
+                  {token.marketCapUsd == null
+                    ? "—"
+                    : formatUsd(token.marketCapUsd, true)}
+                </dd>
               </div>
               <div>
                 <dt>Liquidity</dt>
@@ -211,20 +215,21 @@ export function TokenDrawer({
               <div>
                 <dt>Buys / sells (24h)</dt>
                 <dd>
-                  {token.buys24h} / {token.sells24h}
+                  {token.buys24h.toLocaleString("en-US")} /{" "}
+                  {token.sells24h.toLocaleString("en-US")}
                 </dd>
               </div>
               <div>
-                <dt>DEX</dt>
-                <dd>{token.dex}</dd>
+                <dt>Volume</dt>
+                <dd>{formatUsd(token.volume24h, true)}</dd>
               </div>
               <div>
                 <dt>FDV</dt>
                 <dd>{token.fdvUsd == null ? "—" : formatUsd(token.fdvUsd, true)}</dd>
               </div>
               <div>
-                <dt>Mint</dt>
-                <dd className="mono">{token.mint.slice(0, 4)}…{token.mint.slice(-4)}</dd>
+                <dt>DEX</dt>
+                <dd>{token.dex}</dd>
               </div>
             </dl>
             <div className="token-signals">

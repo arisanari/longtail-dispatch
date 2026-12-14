@@ -48,17 +48,18 @@ export function buildSuperChat(token: LongTailToken): StreamChatMessage | null {
 
   if (momentum || (Math.abs(token.change1h) >= 20 && token.volume24h >= 80_000)) {
     const change = token.change1h;
-    const rising = change >= 1;
-    const falling = change <= -1;
-    const moveVerb = rising
-      ? change >= 20
-        ? "blasting"
-        : "pumping"
-      : falling
-        ? change <= -12
+    const flat = Math.abs(change) < 0.5;
+    const rising = !flat && change > 0;
+    const falling = !flat && change < 0;
+    const moveVerb = flat
+      ? "holding"
+      : rising
+        ? change >= 20
+          ? "blasting"
+          : "pumping"
+        : change <= -12
           ? "dumping"
-          : "bleeding"
-        : "holding";
+          : "bleeding";
     return {
       id: `sc-move-${token.mint}-${Math.round(change * 10)}`,
       kind: "superchat",
