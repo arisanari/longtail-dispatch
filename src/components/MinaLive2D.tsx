@@ -41,33 +41,37 @@ export function MinaLive2D({
     speakingRef.current = speaking;
   }, [speaking]);
 
-  // Preload transparent PNG cutouts + room backdrop once.
+  // Preload + decode all sprites/room before first paint so swaps never flash empty.
   useEffect(() => {
     let cancelled = false;
-    let loaded = 0;
     const urls = [...ALL_MINA_SPRITE_URLS, ...ROOM_SOURCES];
-    const images = urls.map((src) => {
-      const img = new Image();
-      img.decoding = "async";
-      img.src = src;
-      const mark = () => {
-        loaded += 1;
-        if (!cancelled && loaded >= urls.length) setReady(true);
-      };
-      if (img.complete) {
-        window.setTimeout(mark, 0);
-      } else {
-        img.onload = mark;
-        img.onerror = mark;
-      }
-      return img;
-    });
+
+    async function preload() {
+      await Promise.all(
+        urls.map(async (src) => {
+          const img = new Image();
+          img.decoding = "async";
+          img.src = src;
+          try {
+            if (typeof img.decode === "function") {
+              await img.decode();
+            } else if (!img.complete) {
+              await new Promise<void>((resolve) => {
+                img.onload = () => resolve();
+                img.onerror = () => resolve();
+              });
+            }
+          } catch {
+            /* still mark ready so the stream isn't stuck */
+          }
+        }),
+      );
+      if (!cancelled) setReady(true);
+    }
+
+    void preload();
     return () => {
       cancelled = true;
-      images.forEach((img) => {
-        img.onload = null;
-        img.onerror = null;
-      });
     };
   }, []);
 
@@ -225,16 +229,25 @@ export function MinaLive2D({
         >
           <div className="mina-sway">
             <div className="mina-stack" aria-hidden={!ready}>
-              {ALL_MINA_SPRITE_URLS.map((src) => (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img
-                  key={src}
-                  src={src}
-                  alt=""
-                  draggable={false}
-                  className={`mina-sprite ${src === activeSrc ? "is-active" : ""}`}
-                />
-              ))}
+              {ALL_MINA_SPRITE_URLS.map((src) => {
+                const active = src === activeSrc;
+                return (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    key={src}
+                    src={src}
+                    alt=""
+                    draggable={false}
+                    decoding="async"
+                    className={`mina-sprite ${active ? "is-active" : ""}`}
+                    // Instant toggle — never leave a frame with two partial alphas
+                    style={{
+                      visibility: active ? "visible" : "hidden",
+                      zIndex: active ? 1 : 0,
+                    }}
+                  />
+                );
+              })}
             </div>
             {fx === "sparkle" ? (
               <div className="mina-sparkles" aria-hidden>

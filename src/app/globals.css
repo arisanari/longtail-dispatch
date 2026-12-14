@@ -330,15 +330,18 @@ select {
   height: 100%;
   object-fit: contain;
   object-position: bottom center;
-  opacity: 0;
+  /* Instant PNGTuber swaps — never opacity-crossfade (causes see-through frames) */
+  opacity: 1;
+  visibility: hidden;
+  z-index: 0;
   pointer-events: none;
   user-select: none;
-  /* Opacity-only swaps — never reposition per expression */
-  transition: opacity 30ms linear;
+  transition: none;
 }
 
 .mina-sprite.is-active {
-  opacity: 1;
+  visibility: visible;
+  z-index: 1;
 }
 
 .mina-sparkles {
