@@ -4,29 +4,56 @@ import { formatAge, formatUsd } from "./format";
 /**
  * Transparent LongTail risk heuristic (NOT financial advice).
  *
- * Scoring table (points accumulate; higher = riskier):
- * | Factor                         | Points |
- * |--------------------------------|--------|
- * | Top-10 holders ≥ 70%           | +40    |
- * | Top-10 holders ≥ 55%           | +25    |
- * | Top-10 holders ≥ 45%           | +12    |
- * | Liquidity < $8k                | +30    |
- * | Liquidity < $25k               | +18    |
- * | Volume/Liquidity ≥ 8×          | +15    |
- * | Volume/Liquidity ≥ 4×          | +8     |
- * | Pool age < 6h                  | +20    |
- * | Pool age < 24h                 | +10    |
- * | Sell share ≥ 58% (sells≥40)    | +15    |
- * | 1h change ≤ −15%               | +12    |
- * | 24h change ≤ −40%              | +10    |
+ * Design intent for the Analytics track:
+ * - Most Solana long-tail trending / fresh pools should land CAUTION or DANGER.
+ * - SAFE-ish is rare and requires positive evidence (liquidity, age, calm tape).
+ * - High volume/liquidity is a RED FLAG (thin book vs flow / wash risk), never a safety cite.
  *
- * Verdict thresholds:
- *   score ≥ 55 → DANGER
- *   score ≥ 28 → CAUTION
- *   else       → SAFE-ish
+ * Risk points (higher = riskier):
+ * | Factor                              | Points |
+ * |-------------------------------------|--------|
+ * | Top-10 holders ≥ 70%                | +40    |
+ * | Top-10 holders ≥ 55%                | +28    |
+ * | Top-10 holders ≥ 40%                | +14    |
+ * | Liquidity < $8k                     | +36    |
+ * | Liquidity < $25k                    | +24    |
+ * | Liquidity < $100k                   | +14    |
+ * | Vol/liq ≥ 30×                       | +28    |
+ * | Vol/liq ≥ 10×                       | +16    |
+ * | Pool age < 6h                       | +26    |
+ * | Pool age < 24h                      | +18    |
+ * | Pool age < 72h (3d)                 | +10    |
+ * | 24h change ≥ +500%                  | +22    |
+ * | 24h change ≤ −50%                   | +18    |
+ * | 1h change ≥ +80% or ≤ −20%          | +12    |
+ * | Sell share ≥ 58% (tape ≥ 40 tx)     | +14    |
  *
- * Top-10 concentration is optional (Solana RPC). When missing, scoring
- * still runs on CoinGecko pool metrics; the badge notes RPC is pending.
+ * Soft positive discounts (cannot wipe a stacked risk profile):
+ * | Liquidity ≥ $100k                   | −8     |
+ * | Pool age ≥ 7d                       | −6     |
+ * | Top-10 holders < 25% (when known)   | −8     |
+ * | |24h| < 40% and |1h| < 15%         | −4     |
+ *
+ * Verdict thresholds (long-tail trending skews CAUTION/DANGER):
+ *   score ≥ 42 → DANGER
+ *   score ≥ 14 → CAUTION
+ *   else       → SAFE-ish only if the positive-evidence gate also passes
+ *
+ * SAFE-ish gate (all required):
+ *   - liquidity ≥ $150k
+ *   - pool age ≥ 7d (168h)
+ *   - |24h| < 80% and |1h| < 25%
+ *   - vol/liq < 8×
+ *   - if top-10 known: top-10 < 35%
+ *
+ * Reasons:
+ *   - SAFE-ish → positive facts only (liq / age / holders / calm tape)
+ *   - CAUTION / DANGER → negative drivers that scored points
+ *
+ * Note on top-10: Solana `getTokenLargestAccounts` includes the pool vault /
+ * LP token account when it is among the largest holders. We do not currently
+ * exclude the vault automatically (mint-only RPC); treat concentration as an
+ * upper-bound heuristic and label it as such when citing.
  */
 
 export type RiskLevel = "safe" | "caution" | "danger";
@@ -35,6 +62,7 @@ export type RiskReason = {
   id: string;
   label: string;
   points: number;
+  polarity: "risk" | "safe";
 };
 
 export type RiskVerdict = {
@@ -42,7 +70,6 @@ export type RiskVerdict = {
   label: string;
   score: number;
   reasons: RiskReason[];
-  /** Short subtitle-friendly cite of top drivers */
   cite: string;
   disclaimer: string;
   hasConcentration: boolean;
@@ -51,7 +78,11 @@ export type RiskVerdict = {
 const DISCLAIMER =
   "Heuristic only — not financial advice. Live CoinGecko + Solana RPC inputs.";
 
-function buySellShare(token: LongTailToken): { buyShare: number; sellShare: number; total: number } {
+function buySellShare(token: LongTailToken): {
+  buyShare: number;
+  sellShare: number;
+  total: number;
+} {
   const total = token.buys24h + token.sells24h;
   if (total <= 0) return { buyShare: 0.5, sellShare: 0.5, total: 0 };
   return {
@@ -61,141 +92,259 @@ function buySellShare(token: LongTailToken): { buyShare: number; sellShare: numb
   };
 }
 
+function pushRisk(
+  reasons: RiskReason[],
+  score: { value: number },
+  id: string,
+  label: string,
+  points: number,
+) {
+  reasons.push({ id, label, points, polarity: "risk" });
+  score.value += points;
+}
+
 export function scoreRisk(
   token: LongTailToken,
   top10HolderPct?: number | null,
 ): RiskVerdict {
-  const reasons: RiskReason[] = [];
-  let score = 0;
+  const riskReasons: RiskReason[] = [];
+  const score = { value: 0 };
   const hasConcentration =
     typeof top10HolderPct === "number" && Number.isFinite(top10HolderPct);
+  const volLiq =
+    token.liquidityUsd > 0 ? token.volume24h / token.liquidityUsd : 0;
 
   if (hasConcentration) {
     const pct = top10HolderPct as number;
     if (pct >= 70) {
-      reasons.push({
-        id: "holders70",
-        label: `Top-10 hold ${pct.toFixed(1)}%`,
-        points: 40,
-      });
-      score += 40;
+      pushRisk(
+        riskReasons,
+        score,
+        "holders70",
+        `Top-10 hold ${pct.toFixed(1)}% (incl. possible LP vault)`,
+        40,
+      );
     } else if (pct >= 55) {
-      reasons.push({
-        id: "holders55",
-        label: `Top-10 hold ${pct.toFixed(1)}%`,
-        points: 25,
-      });
-      score += 25;
-    } else if (pct >= 45) {
-      reasons.push({
-        id: "holders45",
-        label: `Top-10 hold ${pct.toFixed(1)}%`,
-        points: 12,
-      });
-      score += 12;
+      pushRisk(
+        riskReasons,
+        score,
+        "holders55",
+        `Top-10 hold ${pct.toFixed(1)}% (incl. possible LP vault)`,
+        28,
+      );
+    } else if (pct >= 40) {
+      pushRisk(
+        riskReasons,
+        score,
+        "holders40",
+        `Top-10 hold ${pct.toFixed(1)}% (incl. possible LP vault)`,
+        14,
+      );
     }
   }
 
   if (token.liquidityUsd > 0 && token.liquidityUsd < 8_000) {
-    reasons.push({
-      id: "liq8k",
-      label: `Liquidity ${formatUsd(token.liquidityUsd, true)}`,
-      points: 30,
-    });
-    score += 30;
+    pushRisk(
+      riskReasons,
+      score,
+      "liq8k",
+      `Liquidity ${formatUsd(token.liquidityUsd, true)}`,
+      36,
+    );
   } else if (token.liquidityUsd > 0 && token.liquidityUsd < 25_000) {
-    reasons.push({
-      id: "liq25k",
-      label: `Liquidity ${formatUsd(token.liquidityUsd, true)}`,
-      points: 18,
-    });
-    score += 18;
+    pushRisk(
+      riskReasons,
+      score,
+      "liq25k",
+      `Liquidity ${formatUsd(token.liquidityUsd, true)}`,
+      24,
+    );
+  } else if (token.liquidityUsd > 0 && token.liquidityUsd < 100_000) {
+    pushRisk(
+      riskReasons,
+      score,
+      "liq100k",
+      `Liquidity ${formatUsd(token.liquidityUsd, true)}`,
+      14,
+    );
   }
 
-  const volLiq =
-    token.liquidityUsd > 0 ? token.volume24h / token.liquidityUsd : 0;
-  if (volLiq >= 8) {
-    reasons.push({
-      id: "vl8",
-      label: `Vol/liq ${volLiq.toFixed(1)}×`,
-      points: 15,
-    });
-    score += 15;
-  } else if (volLiq >= 4) {
-    reasons.push({
-      id: "vl4",
-      label: `Vol/liq ${volLiq.toFixed(1)}×`,
-      points: 8,
-    });
-    score += 8;
+  // High vol/liq is risk — never a safety cite.
+  if (volLiq >= 30) {
+    pushRisk(
+      riskReasons,
+      score,
+      "vl30",
+      `Vol/liq ${volLiq.toFixed(1)}× (thin vs flow)`,
+      28,
+    );
+  } else if (volLiq >= 10) {
+    pushRisk(
+      riskReasons,
+      score,
+      "vl10",
+      `Vol/liq ${volLiq.toFixed(1)}× (thin vs flow)`,
+      16,
+    );
   }
 
   if (token.poolAgeHours < 6) {
-    reasons.push({
-      id: "age6",
-      label: `Pool ${formatAge(token.poolAgeHours)} old`,
-      points: 20,
-    });
-    score += 20;
+    pushRisk(
+      riskReasons,
+      score,
+      "age6",
+      `Pool ${formatAge(token.poolAgeHours)} old`,
+      26,
+    );
   } else if (token.poolAgeHours < 24) {
-    reasons.push({
-      id: "age24",
-      label: `Pool ${formatAge(token.poolAgeHours)} old`,
-      points: 10,
-    });
-    score += 10;
+    pushRisk(
+      riskReasons,
+      score,
+      "age24",
+      `Pool ${formatAge(token.poolAgeHours)} old`,
+      18,
+    );
+  } else if (token.poolAgeHours < 72) {
+    pushRisk(
+      riskReasons,
+      score,
+      "age72",
+      `Pool ${formatAge(token.poolAgeHours)} old`,
+      10,
+    );
+  }
+
+  if (token.change24h >= 500) {
+    pushRisk(
+      riskReasons,
+      score,
+      "pump24h",
+      `24h ${token.change24h.toFixed(0)}% (extreme)`,
+      22,
+    );
+  } else if (token.change24h <= -50) {
+    pushRisk(
+      riskReasons,
+      score,
+      "dump24h",
+      `24h ${token.change24h.toFixed(1)}%`,
+      18,
+    );
+  }
+
+  if (token.change1h >= 80 || token.change1h <= -20) {
+    pushRisk(
+      riskReasons,
+      score,
+      "move1h",
+      `1h ${token.change1h.toFixed(1)}%`,
+      12,
+    );
   }
 
   const { sellShare, total } = buySellShare(token);
   if (total >= 40 && sellShare >= 0.58) {
-    reasons.push({
-      id: "sells",
-      label: `Sells ${Math.round(sellShare * 100)}% of tape`,
-      points: 15,
-    });
-    score += 15;
+    pushRisk(
+      riskReasons,
+      score,
+      "sells",
+      `Sells ${Math.round(sellShare * 100)}% of tape`,
+      14,
+    );
   }
 
-  if (token.change1h <= -15) {
-    reasons.push({
-      id: "drop1h",
-      label: `1h ${token.change1h.toFixed(1)}%`,
-      points: 12,
-    });
-    score += 12;
+  // Soft discounts — cannot wipe a stacked risk profile.
+  let discount = 0;
+  if (token.liquidityUsd >= 100_000) discount += 8;
+  if (token.poolAgeHours >= 24 * 7) discount += 6;
+  if (hasConcentration && (top10HolderPct as number) < 25) discount += 8;
+  if (Math.abs(token.change24h) < 40 && Math.abs(token.change1h) < 15) {
+    discount += 4;
   }
+  score.value = Math.max(0, score.value - discount);
 
-  if (token.change24h <= -40) {
-    reasons.push({
-      id: "drop24h",
-      label: `24h ${token.change24h.toFixed(1)}%`,
-      points: 10,
-    });
-    score += 10;
-  }
-
-  reasons.sort((a, b) => b.points - a.points);
-  const top = reasons.slice(0, 3);
+  riskReasons.sort((a, b) => b.points - a.points);
 
   let level: RiskLevel = "safe";
-  if (score >= 55) level = "danger";
-  else if (score >= 28) level = "caution";
+  if (score.value >= 42) level = "danger";
+  else if (score.value >= 14) level = "caution";
+
+  // SAFE-ish requires positive evidence, not merely "low score".
+  const calmMoves =
+    Math.abs(token.change24h) < 80 && Math.abs(token.change1h) < 25;
+  const safeGate =
+    token.liquidityUsd >= 150_000 &&
+    token.poolAgeHours >= 24 * 7 &&
+    calmMoves &&
+    volLiq < 8 &&
+    (!hasConcentration || (top10HolderPct as number) < 35);
+
+  if (level === "safe" && !safeGate) {
+    level = "caution";
+    if (!riskReasons.length) {
+      riskReasons.push({
+        id: "gate",
+        label: "Doesn't clear SAFE-ish evidence gate yet",
+        points: 8,
+        polarity: "risk",
+      });
+    }
+  }
 
   const label =
     level === "danger" ? "DANGER" : level === "caution" ? "CAUTION" : "SAFE-ish";
 
+  const positive: RiskReason[] = [];
+  if (token.liquidityUsd >= 150_000) {
+    positive.push({
+      id: "pos-liq",
+      label: `Liquidity ${formatUsd(token.liquidityUsd, true)}`,
+      points: 0,
+      polarity: "safe",
+    });
+  }
+  if (token.poolAgeHours >= 24 * 7) {
+    positive.push({
+      id: "pos-age",
+      label: `Pool ${formatAge(token.poolAgeHours)} old`,
+      points: 0,
+      polarity: "safe",
+    });
+  }
+  if (hasConcentration && (top10HolderPct as number) < 35) {
+    positive.push({
+      id: "pos-hold",
+      label: `Top-10 hold ${(top10HolderPct as number).toFixed(1)}%`,
+      points: 0,
+      polarity: "safe",
+    });
+  }
+  if (calmMoves && volLiq < 8) {
+    positive.push({
+      id: "pos-calm",
+      label: "Moves + vol/liq look moderate",
+      points: 0,
+      polarity: "safe",
+    });
+  }
+
+  const reasons =
+    level === "safe"
+      ? positive.slice(0, 3)
+      : riskReasons.slice(0, 3);
+
   const cite =
-    top.length > 0
-      ? top.map((r) => r.label).join(" · ")
-      : hasConcentration
-        ? "No major red flags in the heuristic"
-        : "Pool metrics look calm · RPC holders pending";
+    reasons.length > 0
+      ? reasons.map((r) => r.label).join(" · ")
+      : level === "safe"
+        ? "Positive evidence gate cleared"
+        : "Elevated long-tail risk flags";
 
   return {
     level,
     label,
-    score,
-    reasons: top,
+    score: score.value,
+    reasons,
     cite,
     disclaimer: DISCLAIMER,
     hasConcentration,

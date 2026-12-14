@@ -232,7 +232,9 @@ export function buildMinaLine(ctx: MinaLineContext): MinaLineResult {
     const text = trimLine(
       risk.level === "danger"
         ? `${thanks.text} Chat, this is a trap 🙃`
-        : thanks.text,
+        : risk.level === "safe"
+          ? `${thanks.text} Still not a buy signal — just less cursed on paper.`
+          : thanks.text,
     );
     session.rememberLine(thanks.id);
     const stance = stanceFor(risk, token);
@@ -274,6 +276,29 @@ export function buildMinaLine(ctx: MinaLineContext): MinaLineResult {
           id: "danger-3",
           text: `Hands where I can see them — $${token.symbol} hits ${risk.label}. Drivers: ${reasons}. I'm not buying… (I want to buy.)`,
           expression: "alert",
+        },
+      ],
+      session.recentLineIds,
+      salt,
+    );
+  } else if (risk.level === "safe") {
+    // Positive evidence only — NEVER a buy signal.
+    pick = pickVariant(
+      [
+        {
+          id: "safe-1",
+          text: `$${token.symbol} clears the soft bar (${reasons}). Still a long-tail desk — watch the tape, ${NICK}. 1h ${move1h}.`,
+          expression: "reporting",
+        },
+        {
+          id: "safe-2",
+          text: `Heuristic ${risk.label} on $${token.symbol}: ${reasons}. That's "less cursed on paper," not a green light. Price ${formatUsd(token.priceUsd)}.`,
+          expression: "reporting",
+        },
+        {
+          id: "safe-3",
+          text: `$${token.symbol} has some positive evidence — ${reasons}. I'm not buying… (I want to buy.) We stay disciplined.`,
+          expression: "reporting",
         },
       ],
       session.recentLineIds,

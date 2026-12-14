@@ -11,9 +11,10 @@ function sleep(ms: number) {
 }
 
 /**
- * Mina voice stack: try Kokoro (calm af_heart) lazily with a timeout so the
- * livestream never freezes waiting on WASM; fall back to speechSynthesis.
- * If Kokoro finishes loading later, subsequent lines can use it.
+ * Mina voice stack:
+ * - Kokoro inference runs in a Web Worker (WebGPU → WASM) so the UI never freezes.
+ * - If the first line isn't ready within a few seconds, speak via speechSynthesis
+ *   immediately, then switch to Kokoro once the worker is warm.
  */
 export class MinaVoiceProvider implements TtsProvider {
   readonly id = "mina-voice";
@@ -23,6 +24,7 @@ export class MinaVoiceProvider implements TtsProvider {
   private status: TtsStatus = "idle";
   private readyPromise: Promise<void> | null = null;
   private speakLock = false;
+  private kokoroWarm = false;
 
   getStatus(): TtsStatus {
     return this.status;
@@ -53,7 +55,7 @@ export class MinaVoiceProvider implements TtsProvider {
     onStatus?.(this.status);
 
     this.readyPromise = (async () => {
-      // Always prime browser speech so we have an instant fallback.
+      // Instant fallback so Voice On never blocks the livestream.
       try {
         await this.browser.ensureReady();
         this.active = this.browser;
@@ -64,21 +66,22 @@ export class MinaVoiceProvider implements TtsProvider {
       try {
         await Promise.race([
           this.kokoro.ensureReady(onStatus),
-          sleep(14_000).then(() => {
-            throw new Error("Kokoro load timeout");
+          sleep(4_000).then(() => {
+            throw new Error("Kokoro warm-up timeout");
           }),
         ]);
+        this.kokoroWarm = true;
         this.active = this.kokoro;
         this.status = "ready";
         onStatus?.(this.status);
       } catch {
-        // Keep loading Kokoro in the background; use browser for now.
         this.active = this.browser;
         this.status = "ready";
         onStatus?.(this.status);
         void this.kokoro
           .ensureReady()
           .then(() => {
+            this.kokoroWarm = true;
             this.active = this.kokoro;
           })
           .catch(() => {
@@ -113,8 +116,12 @@ export class MinaVoiceProvider implements TtsProvider {
       },
     };
 
+    // Prefer Kokoro when warm; otherwise speak immediately with speechSynthesis
+    // while the worker continues loading for the next line.
+    const useKokoro = this.kokoroWarm && this.active === this.kokoro;
+
     try {
-      if (this.active === this.kokoro) {
+      if (useKokoro) {
         let settled = false;
         await Promise.race([
           this.kokoro.speak(text, {
@@ -128,7 +135,7 @@ export class MinaVoiceProvider implements TtsProvider {
               wrapped.onError?.(error);
             },
           }),
-          sleep(10_000).then(async () => {
+          sleep(8_000).then(async () => {
             if (settled) return;
             this.kokoro.cancel();
             this.active = this.browser;
@@ -136,6 +143,16 @@ export class MinaVoiceProvider implements TtsProvider {
           }),
         ]);
       } else {
+        // Kick Kokoro warm-up in parallel; speak now with speechSynthesis.
+        if (!this.kokoroWarm) {
+          void this.kokoro
+            .ensureReady()
+            .then(() => {
+              this.kokoroWarm = true;
+              this.active = this.kokoro;
+            })
+            .catch(() => undefined);
+        }
         await this.browser.speak(text, wrapped);
       }
     } catch (error) {

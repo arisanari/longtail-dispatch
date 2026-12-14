@@ -1,40 +1,38 @@
 import type { TtsProvider, TtsSpeakOptions, TtsStatus } from "./types";
 
-type KokoroAudio = {
-  audio: Float32Array;
-  sampling_rate: number;
-  toBlob?: () => Blob;
-};
-
-type KokoroInstance = {
-  generate: (
-    text: string,
-    opts: { voice: string; speed?: number },
-  ) => Promise<KokoroAudio>;
-  list_voices?: () => void | string[] | Record<string, unknown>;
-};
-
-const MODEL_ID = "onnx-community/Kokoro-82M-v1.0-ONNX";
 /** Calm young-female American voice — A-grade, soft (not hyper). */
-const PREFERRED_VOICES = ["af_heart", "af_bella", "af_nicole", "bf_emma"];
+const PREFERRED_VOICE = "af_heart";
 
 /**
- * In-browser Kokoro TTS (Apache-2.0) via kokoro-js + Transformers.js.
- * Loads lazily on first ensureReady(); prefers WebGPU, falls back to WASM.
+ * Kokoro TTS (Apache-2.0) via a dedicated Web Worker.
+ * Inference never runs on the UI thread. Prefers WebGPU, falls back to WASM.
  */
 export class KokoroTtsProvider implements TtsProvider {
   readonly id = "kokoro";
   private status: TtsStatus = "idle";
-  private tts: KokoroInstance | null = null;
-  private voice: string = PREFERRED_VOICES[0]!;
+  private worker: Worker | null = null;
+  private voice = PREFERRED_VOICE;
+  private device: "webgpu" | "wasm" | null = null;
   private speaking = false;
   private audioEl: HTMLAudioElement | null = null;
   private objectUrl: string | null = null;
   private raf = 0;
   private loadPromise: Promise<void> | null = null;
+  private reqId = 0;
+  private pending = new Map<
+    number,
+    {
+      resolve: (value: ArrayBuffer) => void;
+      reject: (error: Error) => void;
+    }
+  >();
 
   getStatus(): TtsStatus {
     return this.status;
+  }
+
+  getDevice(): "webgpu" | "wasm" | null {
+    return this.device;
   }
 
   isSpeaking(): boolean {
@@ -56,10 +54,75 @@ export class KokoroTtsProvider implements TtsProvider {
       this.objectUrl = null;
     }
     this.speaking = false;
+    this.worker?.postMessage({ type: "cancel" });
+    for (const [id, pending] of this.pending) {
+      pending.reject(new Error("cancelled"));
+      this.pending.delete(id);
+    }
+  }
+
+  private ensureWorker(): Worker {
+    if (this.worker) return this.worker;
+    const worker = new Worker(new URL("./kokoro.worker.ts", import.meta.url), {
+      type: "module",
+    });
+    worker.onmessage = (event: MessageEvent) => {
+      const data = event.data as {
+        type: string;
+        id: number;
+        status?: TtsStatus;
+        voice?: string;
+        device?: "webgpu" | "wasm";
+        wav?: ArrayBuffer;
+        message?: string;
+      };
+      if (!data) return;
+
+      if (data.type === "status" && data.status) {
+        this.status = data.status;
+        return;
+      }
+
+      if (data.type === "ready") {
+        this.status = "ready";
+        if (data.voice) this.voice = data.voice;
+        if (data.device) this.device = data.device;
+        const pending = this.pending.get(data.id);
+        if (pending) {
+          this.pending.delete(data.id);
+          pending.resolve(new ArrayBuffer(0));
+        }
+        return;
+      }
+
+      if (data.type === "audio" && data.wav) {
+        const pending = this.pending.get(data.id);
+        if (pending) {
+          this.pending.delete(data.id);
+          pending.resolve(data.wav);
+        }
+        return;
+      }
+
+      if (data.type === "error") {
+        const pending = this.pending.get(data.id);
+        if (pending) {
+          this.pending.delete(data.id);
+          pending.reject(new Error(data.message || "Kokoro worker error"));
+        } else {
+          this.status = "error";
+        }
+      }
+    };
+    worker.onerror = () => {
+      this.status = "error";
+    };
+    this.worker = worker;
+    return worker;
   }
 
   async ensureReady(onStatus?: (status: TtsStatus) => void): Promise<void> {
-    if (this.tts && this.status === "ready") {
+    if (this.status === "ready" && this.worker) {
       onStatus?.(this.status);
       return;
     }
@@ -73,54 +136,34 @@ export class KokoroTtsProvider implements TtsProvider {
     onStatus?.(this.status);
 
     this.loadPromise = (async () => {
-      try {
-        const { KokoroTTS } = await import("kokoro-js");
-        const hasWebGpu =
-          typeof navigator !== "undefined" && "gpu" in navigator;
-
-        let instance: KokoroInstance | null = null;
-        if (hasWebGpu) {
-          try {
-            instance = (await KokoroTTS.from_pretrained(MODEL_ID, {
-              dtype: "fp32",
-              device: "webgpu",
-            })) as unknown as KokoroInstance;
-          } catch {
-            instance = null;
-          }
-        }
-        if (!instance) {
-          instance = (await KokoroTTS.from_pretrained(MODEL_ID, {
-            dtype: "q8",
-            device: "wasm",
-          })) as unknown as KokoroInstance;
-        }
-
-        this.tts = instance;
-        this.voice = pickAvailableVoice(instance);
-        this.status = "ready";
-        onStatus?.(this.status);
-      } catch (error) {
-        this.status = "error";
-        this.tts = null;
-        onStatus?.(this.status);
-        throw error;
-      } finally {
-        this.loadPromise = null;
-      }
+      const worker = this.ensureWorker();
+      const id = ++this.reqId;
+      await new Promise<void>((resolve, reject) => {
+        this.pending.set(id, {
+          resolve: () => resolve(),
+          reject: (error) => reject(error),
+        });
+        worker.postMessage({ type: "init", id });
+      });
+      this.status = "ready";
+      onStatus?.(this.status);
     })();
 
-    await this.loadPromise;
+    try {
+      await this.loadPromise;
+    } catch (error) {
+      this.status = "error";
+      onStatus?.(this.status);
+      throw error;
+    } finally {
+      this.loadPromise = null;
+    }
   }
 
   async speak(text: string, opts: TtsSpeakOptions = {}): Promise<void> {
     await this.ensureReady();
-    if (!this.tts) {
-      opts.onError?.(new Error("Kokoro model not ready"));
-      return;
-    }
-
     this.cancel();
+
     const cleaned = text.replace(/[🙃]+/g, "").trim();
     if (!cleaned) {
       opts.onEnd?.();
@@ -128,19 +171,22 @@ export class KokoroTtsProvider implements TtsProvider {
     }
 
     try {
-      const result = await this.tts.generate(cleaned, {
-        voice: this.voice,
-        speed: opts.rate ?? 1.02,
+      const worker = this.ensureWorker();
+      const id = ++this.reqId;
+      const wav = await new Promise<ArrayBuffer>((resolve, reject) => {
+        this.pending.set(id, { resolve, reject });
+        worker.postMessage({
+          type: "generate",
+          id,
+          text: cleaned,
+          voice: this.voice,
+          speed: opts.rate ?? 1.02,
+        });
       });
 
-      const blob =
-        typeof result.toBlob === "function"
-          ? result.toBlob()
-          : float32ToWavBlob(result.audio, result.sampling_rate);
-
+      const blob = new Blob([wav], { type: "audio/wav" });
       this.objectUrl = URL.createObjectURL(blob);
       const audio = new Audio(this.objectUrl);
-      audio.playbackRate = 1;
       this.audioEl = audio;
 
       const ctx = new AudioContext();
@@ -197,53 +243,12 @@ export class KokoroTtsProvider implements TtsProvider {
       });
     } catch (error) {
       this.speaking = false;
+      if (error instanceof Error && error.message === "cancelled") {
+        opts.onEnd?.();
+        return;
+      }
       opts.onError?.(error);
       opts.onEnd?.();
     }
   }
-}
-
-function pickAvailableVoice(tts: KokoroInstance): string {
-  try {
-    const listed = tts.list_voices?.();
-    const names = Array.isArray(listed)
-      ? listed
-      : listed && typeof listed === "object"
-        ? Object.keys(listed)
-        : [];
-    for (const pref of PREFERRED_VOICES) {
-      if (!names.length || names.includes(pref)) return pref;
-    }
-  } catch {
-    /* use default */
-  }
-  return PREFERRED_VOICES[0]!;
-}
-
-function float32ToWavBlob(samples: Float32Array, sampleRate: number): Blob {
-  const buffer = new ArrayBuffer(44 + samples.length * 2);
-  const view = new DataView(buffer);
-  const writeStr = (offset: number, str: string) => {
-    for (let i = 0; i < str.length; i += 1) view.setUint8(offset + i, str.charCodeAt(i));
-  };
-  writeStr(0, "RIFF");
-  view.setUint32(4, 36 + samples.length * 2, true);
-  writeStr(8, "WAVE");
-  writeStr(12, "fmt ");
-  view.setUint32(16, 16, true);
-  view.setUint16(20, 1, true);
-  view.setUint16(22, 1, true);
-  view.setUint32(24, sampleRate, true);
-  view.setUint32(28, sampleRate * 2, true);
-  view.setUint16(32, 2, true);
-  view.setUint16(34, 16, true);
-  writeStr(36, "data");
-  view.setUint32(40, samples.length * 2, true);
-  let offset = 44;
-  for (let i = 0; i < samples.length; i += 1) {
-    const s = Math.max(-1, Math.min(1, samples[i]!));
-    view.setInt16(offset, s < 0 ? s * 0x8000 : s * 0x7fff, true);
-    offset += 2;
-  }
-  return new Blob([buffer], { type: "audio/wav" });
 }

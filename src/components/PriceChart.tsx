@@ -13,17 +13,18 @@ import type { OhlcvCandle } from "@/lib/types";
 import { formatUsd } from "@/lib/format";
 
 export function PriceChart({ candles }: { candles: OhlcvCandle[] }) {
-  if (!candles.length) {
+  if (!candles.length || candles.length < 3) {
     return (
       <div className="chart-empty">
-        Not enough OHLCV candles yet for this pool. Fresh launches often need a few
-        more minutes of trades.
+        Pool too new for a chart — need a few more CoinGecko OHLCV candles
+        before a path shows up.
       </div>
     );
   }
 
   const data = candles.map((c) => ({
     ...c,
+    close: Math.max(0, c.close),
     label: new Date(c.time * 1000).toLocaleTimeString("en-US", {
       hour: "numeric",
       minute: "2-digit",
@@ -35,6 +36,8 @@ export function PriceChart({ candles }: { candles: OhlcvCandle[] }) {
   const up = last >= first;
   const stroke = up ? "#2DD4BF" : "#FBBF24";
   const fill = up ? "url(#upFill)" : "url(#downFill)";
+  const maxClose = Math.max(...data.map((d) => d.close), 0);
+  const yMax = maxClose > 0 ? maxClose * 1.08 : 0.000001;
 
   return (
     <div className="chart-wrap">
@@ -59,12 +62,13 @@ export function PriceChart({ candles }: { candles: OhlcvCandle[] }) {
             minTickGap={28}
           />
           <YAxis
-            domain={["auto", "auto"]}
+            domain={[0, yMax]}
+            allowDataOverflow
             tick={{ fill: "#8B9BB0", fontSize: 11 }}
             axisLine={false}
             tickLine={false}
             width={64}
-            tickFormatter={(v) => formatUsd(Number(v))}
+            tickFormatter={(v) => formatUsd(Math.max(0, Number(v)))}
           />
           <Tooltip
             contentStyle={{
@@ -74,7 +78,10 @@ export function PriceChart({ candles }: { candles: OhlcvCandle[] }) {
               color: "#F8FAFC",
               fontSize: 12,
             }}
-            formatter={(value) => [formatUsd(Number(value ?? 0)), "Close"]}
+            formatter={(value) => [
+              formatUsd(Math.max(0, Number(value ?? 0))),
+              "Close",
+            ]}
           />
           <Area
             type="monotone"
